@@ -67,6 +67,7 @@ import 'package:quran_app/screen/quran_mp3/detail/quran_mp3_detail_screen.dart';
 import 'package:quran_app/screen/quran_view/quran_list_detail_screen.dart';
 import 'package:quran_app/screen/quran_view/quran_list_screen.dart';
 import 'package:quran_app/screen/quran_view/quran_page_info_screen.dart';
+import 'package:quran_app/screen/quran_view/quran_tafsir_screen.dart';
 import 'package:quran_app/screen/quran_view/quran_page_screen.dart';
 import 'package:quran_app/screen/group/show_group_screen.dart';
 import 'package:quran_app/screen/charity/charity_payment_screen.dart';
@@ -134,6 +135,12 @@ class AppPages {
       page: () => const QuranPageScreen(),
       transition: Transition.fadeIn,
       transitionDuration: const Duration(milliseconds: 500),
+    ),
+    GetPage(
+      name: Routes.quranTafsir,
+      page: () => const QuranTafsirScreen(),
+      transition: Transition.rightToLeft,
+      transitionDuration: const Duration(milliseconds: 300),
     ),
     GetPage(
       name: Routes.charity,

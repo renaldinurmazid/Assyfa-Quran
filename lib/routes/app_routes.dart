@@ -8,6 +8,7 @@ abstract class Routes {
   static const quranList = '/quran_list';
   static const quranListDetail = '/quran_list_detail';
   static const quranPage = '/quran_page';
+  static const quranTafsir = '/quran_tafsir';
   static const charity = '/charity';
   static const charityShow = '/charity_show';
   static const charitySearch = '/charity_search';

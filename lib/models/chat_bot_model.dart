@@ -23,10 +23,16 @@ class ChatSession {
       userId: json['user_id'],
       guestId: json['guest_id'],
       title: json['title'] ?? 'Chat',
-      createdAt: json['created_at'] != null ? DateTime.parse(json['created_at']) : null,
-      updatedAt: json['updated_at'] != null ? DateTime.parse(json['updated_at']) : null,
+      createdAt: json['created_at'] != null
+          ? DateTime.parse(json['created_at'])
+          : null,
+      updatedAt: json['updated_at'] != null
+          ? DateTime.parse(json['updated_at'])
+          : null,
       messages: json['messages'] != null
-          ? (json['messages'] as List).map((i) => ChatMessage.fromJson(i)).toList()
+          ? (json['messages'] as List)
+                .map((i) => ChatMessage.fromJson(i))
+                .toList()
           : [],
     );
   }
@@ -35,7 +41,7 @@ class ChatSession {
 class ChatMessage {
   final int? id;
   final int? chatSessionId;
-  final String role; // 'user' or 'model'
+  final String role; // 'user', 'model' (AI), atau 'admin'
   final String content;
   final bool isEscalated;
   final DateTime? createdAt;
@@ -53,9 +59,13 @@ class ChatMessage {
     required this.isUser,
   });
 
+  /// Balasan dari admin, bukan dari AI.
+  bool get isAdmin => role == 'admin';
+
   factory ChatMessage.fromJson(Map<String, dynamic> json) {
     final role = json['role'] ?? 'user';
-    final isEscalated = json['is_escalated'] == true ||
+    final isEscalated =
+        json['is_escalated'] == true ||
         json['is_escalated'] == 1 ||
         json['is_escalated'] == '1';
     return ChatMessage(
@@ -64,8 +74,12 @@ class ChatMessage {
       role: role,
       content: json['content'] ?? '',
       isEscalated: isEscalated,
-      createdAt: json['created_at'] != null ? DateTime.parse(json['created_at']) : null,
-      updatedAt: json['updated_at'] != null ? DateTime.parse(json['updated_at']) : null,
+      createdAt: json['created_at'] != null
+          ? DateTime.parse(json['created_at'])
+          : null,
+      updatedAt: json['updated_at'] != null
+          ? DateTime.parse(json['updated_at'])
+          : null,
       isUser: role == 'user',
     );
   }

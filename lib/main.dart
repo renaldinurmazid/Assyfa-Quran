@@ -7,6 +7,7 @@ import 'package:quran_app/firebase_options.dart';
 import 'package:quran_app/routes/app_pages.dart';
 import 'package:quran_app/bindings/global_binding.dart';
 
+import 'package:quran_app/services/adzan_service.dart';
 import 'package:quran_app/services/fcm_service.dart';
 import 'package:quran_app/services/notification_service.dart';
 
@@ -17,6 +18,7 @@ import 'package:quran_app/theme/app_color.dart';
 import 'package:toastification/toastification.dart';
 import 'package:just_audio_background/just_audio_background.dart';
 import 'package:audio_session/audio_session.dart';
+import 'package:quran_app/widgets/adzan_banner.dart';
 import 'package:quran_app/widgets/dismiss_keyboard_on_tap.dart';
 
 void main() async {
@@ -40,6 +42,7 @@ void main() async {
   await session.configure(const AudioSessionConfiguration.music());
 
   Get.put(ThemeController());
+  Get.put(AdzanService(), permanent: true);
   runApp(const MyApp());
 }
 
@@ -97,7 +100,12 @@ class MyApp extends StatelessWidget {
           ),
         ),
         themeMode: ThemeController.to.themeMode,
-        builder: (context, child) => DismissKeyboardOnTap(child: child),
+        builder: (context, child) => Stack(
+          children: [
+            DismissKeyboardOnTap(child: child),
+            const Positioned(top: 0, left: 0, right: 0, child: AdzanBanner()),
+          ],
+        ),
         initialBinding: GlobalBinding(),
         initialRoute: AppPages.initial,
         getPages: AppPages.routes,

@@ -81,7 +81,8 @@ class EventRegistrationListScreen
 
     Color statusColor = AppColor.globalTextSecondary;
 
-    if (registration.status == 'approved') {
+    if (registration.status == 'approved' ||
+        registration.status == 'attended') {
       statusColor = AppColor.primaryColor; // Green
     } else if (registration.status == 'rejected') {
       statusColor = Colors.red.shade600; // Red
@@ -91,7 +92,7 @@ class EventRegistrationListScreen
 
     return Container(
       width: Get.width,
-      height: 142,
+      height: registration.certificateAvailable ? 190 : 142,
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(14),
         border: Border.all(color: AppColor.globalBorder),
@@ -199,11 +200,39 @@ class EventRegistrationListScreen
                     ],
                   ),
                 ),
+                if (registration.certificateAvailable) ...[
+                  const SizedBox(height: 8),
+                  _buildCertificateButton(registration),
+                ],
               ],
             ),
           ),
         ),
       ),
+    );
+  }
+
+  Widget _buildCertificateButton(EventRegistrationItem registration) {
+    return SizedBox(
+      width: double.infinity,
+      height: 40,
+      child: Obx(() {
+        final isDownloading =
+            controller.downloadingId.value == registration.id;
+        return OutlinedButton.icon(
+          onPressed: isDownloading
+              ? null
+              : () => controller.openCertificate(registration),
+          icon: isDownloading
+              ? const SizedBox(
+                  width: 16,
+                  height: 16,
+                  child: CircularProgressIndicator(strokeWidth: 2),
+                )
+              : const Icon(LucideIcons.award, size: 16),
+          label: Text('Unduh Sertifikat', style: pSemiBold12),
+        );
+      }),
     );
   }
 

@@ -6,6 +6,7 @@ import 'package:quran_app/screen/dzikir&doa/dzikir_show_screen_controller.dart';
 import 'package:quran_app/models/dzikir_model.dart';
 import 'package:quran_app/theme/app_color.dart';
 import 'package:quran_app/theme/font.dart';
+import 'package:quran_app/widgets/dzikir_audio_bar.dart';
 
 class DzikirShowScreen extends StatelessWidget {
   const DzikirShowScreen({super.key});
@@ -24,6 +25,12 @@ class DzikirShowScreen extends StatelessWidget {
           onPressed: () => Get.back(),
         ),
       ),
+      bottomNavigationBar: controller.audioSlug == null
+          ? null
+          : DzikirAudioBar(
+              slug: controller.audioSlug!,
+              title: controller.title.value,
+            ),
       body: SafeArea(
         child: Obx(() {
           if (controller.isLoading.value) {

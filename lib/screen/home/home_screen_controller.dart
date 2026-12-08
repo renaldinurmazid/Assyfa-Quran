@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
+import 'package:quran_app/services/adzan_service.dart';
 import 'package:intl/intl.dart';
 import 'package:connectivity_plus/connectivity_plus.dart';
 
@@ -442,6 +443,7 @@ class HomeScreenController extends GetxController {
         calendarMasehi.value = '${dateData['day']}, ${dateData['gregorian']}';
         dayName.value = '${dateData['day']}';
         jadwalToday.assignAll(prayerTimes);
+        AdzanService.to.sync(latitude: latitude, longitude: longitude);
       } else {
         AppToast.error(
           message: response.data['message'] ?? 'Gagal mengambil waktu sholat',

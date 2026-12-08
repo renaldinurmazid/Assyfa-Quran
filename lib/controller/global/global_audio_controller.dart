@@ -17,6 +17,9 @@ class GlobalAudioController extends GetxController {
   final isPlaying = false.obs;
   final isAudioLoading = false.obs;
 
+  /// Slug of the dzikir recitation loaded in this player, when it is not murottal.
+  final playingDzikirSlug = RxnString();
+
   // Track details
   final currentSurah = Rxn<DropdownSurah>();
   final currentReciter = Rxn<ReciterModel>();
@@ -80,6 +83,7 @@ class GlobalAudioController extends GetxController {
       }
 
       isAudioLoading.value = true;
+      playingDzikirSlug.value = null;
       playingSurahId.value = surah.id;
       currentSurah.value = surah;
       currentReciter.value = reciter;
@@ -124,6 +128,45 @@ class GlobalAudioController extends GetxController {
     }
   }
 
+  /// Plays an Al-Matsurat recitation. The app may only have one active player
+  /// (just_audio_background), so dzikir shares this one with murottal.
+  Future<void> loadAndPlayDzikir(String slug, String title) async {
+    try {
+      isAudioLoading.value = true;
+      playingDzikirSlug.value = slug;
+      // Hides the murottal mini player, which no longer describes what is loaded.
+      playingSurahId.value = null;
+      currentSurah.value = null;
+      currentReciter.value = null;
+      position.value = Duration.zero;
+      duration.value = Duration.zero;
+
+      await audioPlayer.setLoopMode(LoopMode.off);
+      await audioPlayer.setShuffleModeEnabled(false);
+      await audioPlayer.setSpeed(1.0);
+      await audioPlayer.setAudioSource(
+        AudioSource.uri(
+          Uri.parse(Url.dzikirAudio(slug)),
+          tag: MediaItem(
+            id: slug,
+            album: 'Quranuna Dzikir',
+            title: title,
+            artist: 'Ahmad Sahal Hasan, Lc.',
+          ),
+        ),
+      );
+      // The screen may have been closed while the file was loading.
+      if (playingDzikirSlug.value == slug) audioPlayer.play();
+    } catch (e) {
+      if (playingDzikirSlug.value != slug) return;
+      print("Error loading dzikir audio: $e");
+      AppToast.error(message: 'Gagal memuat audio dzikir');
+      _resetState();
+    } finally {
+      isAudioLoading.value = false;
+    }
+  }
+
   void togglePlay() {
     if (audioPlayer.playing) {
       audioPlayer.pause();
@@ -133,6 +176,7 @@ class GlobalAudioController extends GetxController {
   }
 
   void _resetState() {
+    playingDzikirSlug.value = null;
     playingSurahId.value = null;
     currentSurah.value = null;
     audioPlayer.stop();

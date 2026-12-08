@@ -912,8 +912,8 @@ class QuranPageScreen extends StatelessWidget {
                                     child: Row(
                                       children: [
                                         Icon(
-                                          IconlyBold.bookmark,
-                                          size: 22,
+                                          LucideIcons.bookmark,
+                                          size: 20,
                                           color: Theme.of(context).primaryColor,
                                         ),
                                         const SizedBox(width: 12),
@@ -921,6 +921,52 @@ class QuranPageScreen extends StatelessWidget {
                                           'Tandai Halaman Ini',
                                           style: pSemiBold14,
                                         ),
+                                        const Spacer(),
+                                        Icon(
+                                          IconlyLight.arrow_right_2,
+                                          size: 16,
+                                          color: Colors.grey.shade400,
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                ),
+                                InkWell(
+                                  onTap: () {
+                                    if (controller.dataPage.isEmpty ||
+                                        controller.currentPageIndex.value >=
+                                            controller.dataPage.length) {
+                                      return;
+                                    }
+                                    final currentPage = controller
+                                        .dataPage[controller
+                                        .currentPageIndex
+                                        .value];
+                                    // 'slug' ikut dikirim karena controller
+                                    // halaman Quran membaca Get.arguments['slug']
+                                    // (mis. saat audio pindah halaman).
+                                    Get.toNamed(
+                                      Routes.quranTafsir,
+                                      arguments: {
+                                        'page': currentPage,
+                                        'slug': controller.currentSlug.value,
+                                      },
+                                    );
+                                  },
+                                  child: Padding(
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 20,
+                                      vertical: 14,
+                                    ),
+                                    child: Row(
+                                      children: [
+                                        Icon(
+                                          LucideIcons.bookOpen,
+                                          size: 20,
+                                          color: Theme.of(context).primaryColor,
+                                        ),
+                                        const SizedBox(width: 12),
+                                        Text('Tafsir', style: pSemiBold14),
                                         const Spacer(),
                                         Icon(
                                           IconlyLight.arrow_right_2,

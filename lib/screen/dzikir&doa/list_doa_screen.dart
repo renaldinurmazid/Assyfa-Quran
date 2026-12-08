@@ -126,7 +126,8 @@ class _CollapsibleDoaCardState extends State<_CollapsibleDoaCard> {
                               fontFamily: GoogleFonts.amiri().fontFamily,
                               color: AppColor.globalTextSecondary,
                             ),
-                            textAlign: TextAlign.end,
+                            textDirection: TextDirection.rtl,
+                            textAlign: TextAlign.right,
                           ),
                         ),
                         const SizedBox(height: 14),
@@ -137,6 +138,17 @@ class _CollapsibleDoaCardState extends State<_CollapsibleDoaCard> {
                             fontWeight: FontWeight.w500,
                           ),
                         ),
+                        if (widget.doa.tentang.isNotEmpty) ...[
+                          const SizedBox(height: 14),
+                          Divider(color: AppColor.globalBorder),
+                          const SizedBox(height: 6),
+                          Text(
+                            widget.doa.tentang,
+                            style: pRegular12.copyWith(
+                              color: AppColor.globalTextSecondary,
+                            ),
+                          ),
+                        ],
                       ],
                     )
                   : const SizedBox(width: double.infinity, height: 0),

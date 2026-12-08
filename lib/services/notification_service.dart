@@ -1,5 +1,6 @@
 import 'package:flutter/services.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
+import 'package:quran_app/services/adzan_schedule.dart';
 import 'package:quran_app/services/deep_link_service.dart';
 import 'package:timezone/data/latest_all.dart' as tz;
 import 'package:timezone/timezone.dart' as tz;
@@ -104,13 +105,32 @@ class NotificationService {
     }
   }
 
-  /// Cancel all scheduled prayer notifications before rescheduling
-  static Future<void> cancelAllPrayerNotifications() async {
-    // Prayer notification IDs are 1-5 (fajr, dhuhr, asr, maghrib, isha)
-    for (int i = 1; i <= 5; i++) {
-      await _notificationsPlugin.cancel(i);
+  /// Swaps the pending adzan notifications for [planned]. Only pending ones are
+  /// cancelled: cancelling a delivered notification would cut off its sound.
+  static Future<void> replaceAdzanNotifications(
+    List<PlannedNotification> planned,
+  ) async {
+    final keep = {for (final item in planned) item.id};
+    for (final pending
+        in await _notificationsPlugin.pendingNotificationRequests()) {
+      final id = pending.id;
+      // 1-5 and 11-15 were the daily repeating ids of earlier versions.
+      final isOurs =
+          id == adzanRefreshNoticeId ||
+          (id >= adzanIdBase && id < adzanIdEnd) ||
+          (id >= 1 && id <= 5) ||
+          (id >= 11 && id <= 15);
+      if (isOurs && !keep.contains(id)) await _notificationsPlugin.cancel(id);
     }
-    print('NotificationService: Cancelled all prayer notifications');
+
+    for (final item in planned) {
+      try {
+        await _schedulePrayerNotification(item);
+      } catch (e) {
+        print('NotificationService: Failed to schedule ${item.title}: $e');
+      }
+    }
+    print('NotificationService: ${planned.length} adzan notifications planned');
   }
 
   /// Nama file suara di bundle iOS (ios/Runner). iOS membatasi suara notifikasi
@@ -119,6 +139,8 @@ class NotificationService {
     switch (soundName) {
       case 'beep':
         return 'beep.wav';
+      case 'before_adzan':
+        return 'before_adzan.wav';
       case 'adzan_subuh':
         return 'adzan_subuh.caf';
       case 'adzan_general':
@@ -128,21 +150,13 @@ class NotificationService {
     }
   }
 
-  static Future<void> schedulePrayerNotification({
-    required int id,
-    required String title,
-    required String body,
-    required DateTime scheduledTime,
-    required String soundName,
-  }) async {
-    String? androidSoundRawResourceName;
-    if (soundName == 'beep') {
-      androidSoundRawResourceName = 'beep';
-    } else if (soundName == 'adzan_subuh') {
-      androidSoundRawResourceName = 'adzan_subuh';
-    } else if (soundName == 'adzan_general') {
-      androidSoundRawResourceName = 'adzan_general';
-    }
+  static Future<void> _schedulePrayerNotification(
+    PlannedNotification item,
+  ) async {
+    final soundName = item.soundName;
+    final String? androidSoundRawResourceName = soundName == 'silent'
+        ? null
+        : soundName;
 
     // v3: channel Android tidak bisa diubah suaranya setelah dibuat, jadi ID dinaikkan
     // agar channel lama (yang mungkin tersimpan tanpa suara) dibuat ulang.
@@ -185,7 +199,7 @@ class NotificationService {
           audioAttributesUsage: AudioAttributesUsage.alarm,
           // Ensure notification appears even in Do Not Disturb on some devices
           category: AndroidNotificationCategory.alarm,
-          fullScreenIntent: true,
+          fullScreenIntent: soundName.startsWith('adzan_'),
         );
 
     NotificationDetails platformChannelSpecifics = NotificationDetails(
@@ -198,18 +212,8 @@ class NotificationService {
       ),
     );
 
-    // Convert to TZDateTime
-    var tzScheduledTime = tz.TZDateTime.from(scheduledTime, tz.local);
-
-    // Ensure scheduled time is in the future
-    final now = tz.TZDateTime.now(tz.local);
-    if (tzScheduledTime.isBefore(now)) {
-      tzScheduledTime = tzScheduledTime.add(const Duration(days: 1));
-    }
-
-    print(
-      'NotificationService: Scheduling "$title" at $tzScheduledTime (id=$id, sound=$soundName)',
-    );
+    final tzScheduledTime = tz.TZDateTime.from(item.time, tz.local);
+    if (!tzScheduledTime.isAfter(tz.TZDateTime.now(tz.local))) return;
 
     // Menggunakan AndroidScheduleMode.alarmClock jika izin exact alarm aktif.
     // Mode alarmClock adalah prioritas tertinggi di Android (setara jam weker sistem),
@@ -221,18 +225,17 @@ class NotificationService {
 
     if (!exactAlarmsGranted) {
       print(
-        'NotificationService: exactAlarm permission not granted, using inexact mode for id=$id',
+        'NotificationService: exactAlarm permission not granted, using inexact mode for id=${item.id}',
       );
     }
 
     await _notificationsPlugin.zonedSchedule(
-      id,
-      title,
-      body,
+      item.id,
+      item.title,
+      item.body,
       tzScheduledTime,
       platformChannelSpecifics,
       androidScheduleMode: scheduleMode,
-      matchDateTimeComponents: DateTimeComponents.time,
     );
   }
 

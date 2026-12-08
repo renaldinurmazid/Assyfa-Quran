@@ -1,15 +1,14 @@
-// import 'dart:convert'; // WebSocket - dinonaktifkan sementara
 import 'dart:math';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
-// import 'package:web_socket_channel/web_socket_channel.dart'; // WebSocket - dinonaktifkan sementara
 import 'package:quran_app/api/request.dart';
 import 'package:quran_app/api/url.dart';
 import 'package:quran_app/models/chat_bot_model.dart';
+import 'package:quran_app/services/chat_realtime_service.dart';
 import 'package:quran_app/widgets/app_toast.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-class ChatBotController extends GetxController {
+class ChatBotController extends GetxController with WidgetsBindingObserver {
   final textController = TextEditingController();
   final messages = <ChatMessage>[].obs;
   final sessions = <ChatSession>[].obs;
@@ -21,12 +20,20 @@ class ChatBotController extends GetxController {
 
   int? currentSessionId;
   String? _guestId;
-  // WebSocketChannel? _channel; // WebSocket - dinonaktifkan sementara
   final ScrollController scrollController = ScrollController();
+
+  late final ChatRealtimeService _realtime = ChatRealtimeService(
+    fetchEndpoint: ChatRealtimeService.fetchEndpointFromServer,
+    authorize: (socketId, channel) =>
+        ChatRealtimeService.authorizeWithServer(socketId, channel, _guestId),
+    onMessage: onRealtimeMessage,
+    onSubscribed: _syncMessages,
+  );
 
   @override
   void onInit() {
     super.onInit();
+    WidgetsBinding.instance.addObserver(this);
     _initGuestId().then((_) {
       getSessions();
     });
@@ -44,10 +51,17 @@ class ChatBotController extends GetxController {
 
   @override
   void onClose() {
-    // _channel?.sink.close(); // WebSocket - dinonaktifkan sementara
+    WidgetsBinding.instance.removeObserver(this);
+    _realtime.stop();
     textController.dispose();
     scrollController.dispose();
     super.onClose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    // Socket sering mati diam-diam selama app di background.
+    if (state == AppLifecycleState.resumed) _realtime.reconnect();
   }
 
   Future<void> _initGuestId() async {
@@ -84,6 +98,7 @@ class ChatBotController extends GetxController {
     if (_guestId == null) return;
     isLoadingHistory.value = true;
     currentSessionId = sessionId;
+    _realtime.stop();
 
     try {
       final response = await Request().get(
@@ -94,7 +109,8 @@ class ChatBotController extends GetxController {
         messages.value = sessionData.messages;
         _checkIfAdminNeeded();
         _scrollToBottom();
-        // _connectWebSocket(sessionId); // WebSocket - dinonaktifkan sementara
+        // Pengguna bisa sudah pindah percakapan selagi riwayat dimuat.
+        if (currentSessionId == sessionId) _realtime.watch(sessionId);
       }
     } catch (e) {
       AppToast.error(message: 'Gagal memuat riwayat obrolan', title: 'Error');
@@ -105,12 +121,16 @@ class ChatBotController extends GetxController {
   }
 
   void _checkIfAdminNeeded() {
-    showContactAdmin.value = messages.any(
-      (m) =>
-          m.isEscalated ||
-          m.content.toLowerCase().contains('dialihkan ke admin') ||
-          m.content.toLowerCase().contains('admin quranuna'),
-    );
+    // Hanya eskalasi yang belum dibalas admin.
+    final lastReply = messages.lastIndexWhere((m) => m.isAdmin);
+    showContactAdmin.value = messages
+        .skip(lastReply + 1)
+        .any(
+          (m) =>
+              m.isEscalated ||
+              m.content.toLowerCase().contains('dialihkan ke admin') ||
+              m.content.toLowerCase().contains('admin quranuna'),
+        );
   }
 
   Future<void> deleteSession(int sessionId) async {
@@ -136,8 +156,7 @@ class ChatBotController extends GetxController {
   }
 
   void startNewChat() {
-    // _channel?.sink.close(); // WebSocket - dinonaktifkan sementara
-    // _channel = null;
+    _realtime.stop();
     currentSessionId = null;
     showContactAdmin.value = false;
     messages.clear();
@@ -183,7 +202,9 @@ class ChatBotController extends GetxController {
           if (currentSessionId == null) {
             currentSessionId = updatedSession.id;
             getSessions(); // Refresh history
-            // _connectWebSocket(currentSessionId!); // WebSocket - dinonaktifkan sementara
+          }
+          if (currentSessionId == updatedSession.id) {
+            _realtime.watch(updatedSession.id);
           }
         }
 
@@ -202,7 +223,8 @@ class ChatBotController extends GetxController {
 
         // Cek flag is_escalated dari API (dukung boolean, int 1, string '1')
         final rawEscalated = responseData['is_escalated'];
-        final isEscalated = rawEscalated == true ||
+        final isEscalated =
+            rawEscalated == true ||
             rawEscalated == 1 ||
             rawEscalated == '1' ||
             rawEscalated == 'true';
@@ -217,11 +239,14 @@ class ChatBotController extends GetxController {
           }
         }
 
-        final isEscalationText = replyContent.toLowerCase().contains('dialihkan ke admin') ||
+        final isEscalationText =
+            replyContent.toLowerCase().contains('dialihkan ke admin') ||
             replyContent.toLowerCase().contains('admin quranuna');
 
         // Tampilkan banner kontak admin jika: AI eskalasi atau teks pengalihan atau tidak ada balasan
-        if (isEscalated || isEscalationText || responseData['reply_message'] == null) {
+        if (isEscalated ||
+            isEscalationText ||
+            responseData['reply_message'] == null) {
           showContactAdmin.value = true;
         }
       } else {
@@ -250,57 +275,54 @@ class ChatBotController extends GetxController {
     });
   }
 
-  // ============================================================
-  // WebSocket / Reverb - dinonaktifkan sementara
-  // Aktifkan kembali setelah SSL Reverb di production sudah setup
-  // ============================================================
-  // void _connectWebSocket(int sessionId) {
-  //   _channel?.sink.close();
-  //   try {
-  //     _channel = WebSocketChannel.connect(Uri.parse(Url.reverbWsUrl));
-  //
-  //     // Pusher protocol subscription
-  //     _channel!.sink.add(
-  //       jsonEncode({
-  //         "event": "pusher:subscribe",
-  //         "data": {"channel": "chat.$sessionId"},
-  //       }),
-  //     );
-  //
-  //     _channel!.stream.listen(
-  //       (message) {
-  //         try {
-  //           final data = jsonDecode(message);
-  //           if (data['event'] == 'App\\Events\\MessageSent') {
-  //             final payload = jsonDecode(data['data']);
-  //             if (payload['message'] != null) {
-  //               final newMsg = ChatMessage.fromJson(payload['message']);
-  //               if (!messages.any((m) => m.id == newMsg.id)) {
-  //                 final optimisticIndex = messages.indexWhere(
-  //                   (m) =>
-  //                       m.id == null &&
-  //                       m.content == newMsg.content &&
-  //                       m.role == newMsg.role,
-  //                 );
-  //                 if (optimisticIndex != -1) {
-  //                   messages[optimisticIndex] = newMsg;
-  //                 } else {
-  //                   messages.add(newMsg);
-  //                   _scrollToBottom();
-  //                 }
-  //               }
-  //             }
-  //           }
-  //         } catch (e) {
-  //           debugPrint('Error parsing websocket message: $e');
-  //         }
-  //       },
-  //       onError: (error) => debugPrint('WebSocket Error: $error'),
-  //       onDone: () => debugPrint('WebSocket closed'),
-  //     );
-  //   } catch (e) {
-  //     debugPrint('Error connecting to WebSocket: $e');
-  //   }
-  // }
+  /* =======================
+   * REALTIME
+   * ======================= */
+  @visibleForTesting
+  void onRealtimeMessage(ChatMessage message) {
+    if (message.chatSessionId != currentSessionId) return;
+    if (_merge(message)) _scrollToBottom();
+  }
 
+  /// Susul pesan yang terkirim selagi belum tersambung.
+  Future<void> _syncMessages(int sessionId) async {
+    try {
+      final response = await Request().get(
+        '${Url.chatBotSessions}/$sessionId?guest_id=$_guestId',
+      );
+      final data = response.data['data'];
+      if (currentSessionId != sessionId || data == null) return;
+
+      var added = false;
+      for (final message in ChatSession.fromJson(data).messages) {
+        if (_merge(message)) added = true;
+      }
+      if (added) _scrollToBottom();
+    } catch (e) {
+      debugPrint('Error syncing messages: $e');
+    }
+  }
+
+  /// Masukkan pesan dari server tanpa menggandakannya. True bila bertambah.
+  bool _merge(ChatMessage message) {
+    if (messages.any((m) => m.id == message.id)) return false;
+
+    // Pesan pengguna sudah tampil sebelum server memberinya id.
+    final pending = messages.indexWhere(
+      (m) =>
+          m.id == null &&
+          m.isUser &&
+          message.isUser &&
+          m.content == message.content,
+    );
+    if (pending != -1) {
+      messages[pending] = message;
+      return false;
+    }
+
+    messages.add(message);
+    // Admin sudah membalas di sini: ajakan menghubungi admin tidak perlu lagi.
+    if (message.isAdmin) showContactAdmin.value = false;
+    return true;
+  }
 }

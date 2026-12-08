@@ -1,5 +1,6 @@
 import 'dart:convert';
 
+import 'package:quran_app/services/adzan_service.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:quran_app/api/request.dart';
@@ -85,6 +86,11 @@ class PickLocationController extends GetxController {
         await prefs.setString(
           'calendarMasehi',
           '${dateData['day']}, ${dateData['gregorian']}',
+        );
+
+        await AdzanService.to.sync(
+          latitude: position.latitude,
+          longitude: position.longitude,
         );
 
         // Refresh HomeScreenController

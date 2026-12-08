@@ -140,6 +140,7 @@ class DzikirScreen extends StatelessWidget {
                       Routes.dzikirShow,
                       arguments: {
                         'title': data[index]['title'],
+                        'slug': data[index]['slug'],
                         'data': data[index]['data'],
                       },
                     );

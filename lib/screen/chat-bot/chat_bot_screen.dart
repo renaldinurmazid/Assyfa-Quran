@@ -367,6 +367,7 @@ class ChatBotScreen extends StatelessWidget {
   Widget _buildChatBubble(ChatMessage message) {
     final isEscalatedMessage =
         !message.isUser &&
+        !message.isAdmin &&
         (message.isEscalated ||
             message.content.toLowerCase().contains('dialihkan ke admin') ||
             message.content.toLowerCase().contains('admin quranuna'));
@@ -383,14 +384,20 @@ class ChatBotScreen extends StatelessWidget {
             CircleAvatar(
               radius: 14,
               backgroundColor: AppColor.primaryColor.withOpacity(0.1),
-              child: ClipOval(
-                child: Image.asset(
-                  'assets/images/png/profile-chat-bot.png',
-                  width: 28,
-                  height: 28,
-                  fit: BoxFit.cover,
-                ),
-              ),
+              child: message.isAdmin
+                  ? const Icon(
+                      Icons.support_agent_rounded,
+                      size: 18,
+                      color: AppColor.primaryColor,
+                    )
+                  : ClipOval(
+                      child: Image.asset(
+                        'assets/images/png/profile-chat-bot.png',
+                        width: 28,
+                        height: 28,
+                        fit: BoxFit.cover,
+                      ),
+                    ),
             ),
             const SizedBox(width: 8),
           ] else ...[
@@ -414,6 +421,13 @@ class ChatBotScreen extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 mainAxisSize: MainAxisSize.min,
                 children: [
+                  if (message.isAdmin) ...[
+                    Text(
+                      'Admin Quranuna',
+                      style: pBold12.copyWith(color: AppColor.primaryColor),
+                    ),
+                    const SizedBox(height: 4),
+                  ],
                   MarkdownBody(
                     data: message.content,
                     styleSheet: MarkdownStyleSheet(

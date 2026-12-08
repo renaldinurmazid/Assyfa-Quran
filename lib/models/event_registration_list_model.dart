@@ -34,6 +34,7 @@ class EventRegistrationItem {
   DateTime createdAt;
   EventModel? event;
   EventPayment? payment;
+  bool certificateAvailable;
 
   EventRegistrationItem({
     required this.id,
@@ -47,6 +48,7 @@ class EventRegistrationItem {
     required this.createdAt,
     this.event,
     this.payment,
+    this.certificateAvailable = false,
   });
 
   factory EventRegistrationItem.fromJson(Map<String, dynamic> json) => EventRegistrationItem(
@@ -61,5 +63,6 @@ class EventRegistrationItem {
     createdAt: DateTime.parse(json["created_at"]),
     event: json["event"] == null ? null : EventModel.fromJson(json["event"]),
     payment: json["payment"] == null ? null : EventPayment.fromJson(json["payment"]),
+    certificateAvailable: json["certificate_available"] == true,
   );
 }

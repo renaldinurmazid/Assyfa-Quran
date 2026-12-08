@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
+import 'package:quran_app/screen/daily_activity/daily_activity_style.dart';
 import 'package:quran_app/theme/font.dart';
 
 /// A one-field dialog. [onSubmit] returns true when the value was accepted, which closes the dialog;
@@ -80,27 +81,59 @@ class _TextInputDialogState extends State<_TextInputDialog> {
 
   @override
   Widget build(BuildContext context) {
-    return AlertDialog(
-      title: Text(widget.title, style: pBold18),
-      content: TextField(
-        controller: _text,
-        autofocus: true,
-        maxLength: widget.maxLength,
-        textCapitalization: widget.capitalization,
-        textInputAction: TextInputAction.done,
-        onSubmitted: (_) => _submit(),
-        decoration: InputDecoration(hintText: widget.hint, counterText: ''),
+    final style = DaStyle.of(context);
+    return Dialog(
+      backgroundColor: style.card,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(26)),
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.all(22),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(widget.title, style: pBold18.copyWith(color: style.text)),
+            const SizedBox(height: 16),
+            TextField(
+              controller: _text,
+              autofocus: true,
+              maxLength: widget.maxLength,
+              textCapitalization: widget.capitalization,
+              textInputAction: TextInputAction.done,
+              onSubmitted: (_) => _submit(),
+              cursorColor: style.accent,
+              style: pSemiBold14.copyWith(color: style.text),
+              decoration: style.input(widget.hint),
+            ),
+            const SizedBox(height: 20),
+            Row(
+              children: [
+                Expanded(
+                  child: DaCancelButton(
+                    onPressed: _busy ? null : () => Get.back(),
+                  ),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: FilledButton(
+                    onPressed: _busy ? null : _submit,
+                    style: style.filledButton,
+                    child: _busy
+                        ? SizedBox(
+                            width: 18,
+                            height: 18,
+                            child: CircularProgressIndicator(
+                              strokeWidth: 2,
+                              color: style.onAccent,
+                            ),
+                          )
+                        : Text(widget.confirmLabel),
+                  ),
+                ),
+              ],
+            ),
+          ],
+        ),
       ),
-      actions: [
-        TextButton(
-          onPressed: _busy ? null : () => Get.back(),
-          child: const Text('Batal'),
-        ),
-        TextButton(
-          onPressed: _busy ? null : _submit,
-          child: Text(widget.confirmLabel),
-        ),
-      ],
     );
   }
 }

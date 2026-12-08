@@ -45,7 +45,7 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(received, 'Sholat dhuha');
-      expect(find.byType(AlertDialog), findsNothing);
+      expect(find.byType(Dialog), findsNothing);
       expect(tester.takeException(), isNull);
     },
   );
@@ -59,10 +59,10 @@ void main() {
       await tester.tap(find.text('Simpan'));
       await tester.pumpAndSettle();
 
-      expect(find.byType(AlertDialog), findsOneWidget);
+      expect(find.byType(Dialog), findsOneWidget);
       expect(
         tester
-            .widget<TextButton>(find.widgetWithText(TextButton, 'Simpan'))
+            .widget<FilledButton>(find.widgetWithText(FilledButton, 'Simpan'))
             .onPressed,
         isNotNull,
       );
@@ -86,7 +86,7 @@ void main() {
 
       await tester.tap(find.text('Batal'));
       await tester.pumpAndSettle();
-      expect(find.byType(AlertDialog), findsNothing);
+      expect(find.byType(Dialog), findsNothing);
       expect(tester.takeException(), isNull);
     },
   );

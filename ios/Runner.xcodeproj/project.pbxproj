@@ -18,6 +18,7 @@
 		AA10000000000000000000A1 /* adzan_subuh.caf in Resources */ = {isa = PBXBuildFile; fileRef = AA10000000000000000000B1 /* adzan_subuh.caf */; };
 		AA10000000000000000000A2 /* adzan_general.caf in Resources */ = {isa = PBXBuildFile; fileRef = AA10000000000000000000B2 /* adzan_general.caf */; };
 		AA10000000000000000000A3 /* beep.wav in Resources */ = {isa = PBXBuildFile; fileRef = AA10000000000000000000B3 /* beep.wav */; };
+		AA10000000000000000000A4 /* before_adzan.wav in Resources */ = {isa = PBXBuildFile; fileRef = AA10000000000000000000B4 /* before_adzan.wav */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -68,6 +69,7 @@
 		AA10000000000000000000B1 /* adzan_subuh.caf */ = {isa = PBXFileReference; lastKnownFileType = audio.x-caf; path = adzan_subuh.caf; sourceTree = "<group>"; };
 		AA10000000000000000000B2 /* adzan_general.caf */ = {isa = PBXFileReference; lastKnownFileType = audio.x-caf; path = adzan_general.caf; sourceTree = "<group>"; };
 		AA10000000000000000000B3 /* beep.wav */ = {isa = PBXFileReference; lastKnownFileType = audio.wav; path = beep.wav; sourceTree = "<group>"; };
+		AA10000000000000000000B4 /* before_adzan.wav */ = {isa = PBXFileReference; lastKnownFileType = audio.wav; path = before_adzan.wav; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -148,6 +150,7 @@
 				AA10000000000000000000B1 /* adzan_subuh.caf */,
 				AA10000000000000000000B2 /* adzan_general.caf */,
 				AA10000000000000000000B3 /* beep.wav */,
+				AA10000000000000000000B4 /* before_adzan.wav */,
 				97C146FA1CF9000F007C117D /* Main.storyboard */,
 				97C146FD1CF9000F007C117D /* Assets.xcassets */,
 				97C146FF1CF9000F007C117D /* LaunchScreen.storyboard */,
@@ -261,6 +264,7 @@
 				AA10000000000000000000A1 /* adzan_subuh.caf in Resources */,
 				AA10000000000000000000A2 /* adzan_general.caf in Resources */,
 				AA10000000000000000000A3 /* beep.wav in Resources */,
+				AA10000000000000000000A4 /* before_adzan.wav in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

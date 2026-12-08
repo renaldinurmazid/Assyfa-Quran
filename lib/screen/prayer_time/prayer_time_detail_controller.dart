@@ -2,10 +2,10 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
-import 'package:audioplayers/audioplayers.dart';
 import 'package:disable_battery_optimization/disable_battery_optimization.dart';
 import 'package:get/get.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:quran_app/services/adzan_service.dart';
 import 'package:quran_app/services/notification_service.dart';
 import 'package:quran_app/api/request.dart';
 import 'package:quran_app/api/url.dart';
@@ -13,13 +13,10 @@ import 'package:quran_app/widgets/app_toast.dart';
 import 'package:geolocator/geolocator.dart';
 
 class PrayerTimeDetailController extends GetxController {
-  final player = AudioPlayer();
-
   @override
   void onClose() {
     _timer?.cancel();
     _heartbeatTimer?.cancel();
-    player.dispose();
     super.onClose();
   }
 
@@ -220,7 +217,7 @@ class PrayerTimeDetailController extends GetxController {
         calendarMasehi.value = '${dateData['day']}, ${dateData['gregorian']}';
         jadwalToday.assignAll(prayerTimes);
         _calculateNextPrayer();
-        _schedulePrayerNotifications();
+        AdzanService.to.sync(latitude: latitude, longitude: longitude);
       } else {
         AppToast.error(
           message:
@@ -264,104 +261,9 @@ class PrayerTimeDetailController extends GetxController {
   }
 
   Future<void> _schedulePrayerNotifications() async {
-    final now = DateTime.now();
-    // Mapping from new API keys to notification setting keys
-    final keyMap = {
-      'fajr': 'Subuh',
-      'dhuhr': 'Dhuhur',
-      'asr': 'Asar',
-      'maghrib': 'Maghrib',
-      'isha': 'Isya',
-    };
-
-    if (jadwalToday.isEmpty) {
-      print('PrayerNotif: jadwalToday is empty, skipping scheduling');
-      return;
-    }
-
-    // Update status exact alarm permission
     isExactAlarmGranted.value =
         await NotificationService.canScheduleExactAlarms();
-
-    // Cancel all existing prayer notifications before rescheduling
-    await NotificationService.cancelAllPrayerNotifications();
-
-    int idCounter = 1;
-    for (var entry in keyMap.entries) {
-      final jadwalKey = entry.key;
-      final notifKey = entry.value;
-
-      final timeStr = jadwalToday[jadwalKey] as String?;
-      if (timeStr == null) {
-        print('PrayerNotif: No time found for $jadwalKey, skipping');
-        idCounter++;
-        continue;
-      }
-
-      final parts = timeStr.split(':');
-      if (parts.length < 2) {
-        print('PrayerNotif: Invalid time format "$timeStr" for $jadwalKey');
-        idCounter++;
-        continue;
-      }
-
-      final hour = int.tryParse(parts[0]);
-      final minute = int.tryParse(parts[1]);
-      if (hour == null || minute == null) {
-        print('PrayerNotif: Could not parse time "$timeStr" for $jadwalKey');
-        idCounter++;
-        continue;
-      }
-
-      DateTime scheduledTime = DateTime(
-        now.year,
-        now.month,
-        now.day,
-        hour,
-        minute,
-      );
-      if (scheduledTime.isBefore(now)) {
-        scheduledTime = scheduledTime.add(const Duration(days: 1));
-      }
-
-      final setting = notificationSettings[notifKey] ?? 'adzan';
-      String soundName = 'silent';
-      if (setting == 'beep') {
-        soundName = 'beep';
-      } else if (setting == 'adzan') {
-        if (notifKey == 'Subuh') {
-          soundName = 'adzan_subuh';
-        } else {
-          soundName = 'adzan_general';
-        }
-      }
-
-      if (soundName != 'silent') {
-        try {
-          await NotificationService.schedulePrayerNotification(
-            id: idCounter,
-            title: 'Waktu $notifKey Telah Tiba',
-            body: 'Mari tunaikan sholat $notifKey',
-            scheduledTime: scheduledTime,
-            soundName: soundName,
-          );
-          print(
-            'PrayerNotif: Scheduled $notifKey at $scheduledTime (id=$idCounter, sound=$soundName)',
-          );
-        } catch (e) {
-          // Log error tapi LANJUTKAN ke waktu sholat berikutnya
-          // Jangan tampilkan toast di sini (terlalu banyak toast jika semua gagal)
-          print('PrayerNotif: Failed to schedule $notifKey: $e');
-        }
-      } else {
-        print('PrayerNotif: $notifKey set to silent, skipping');
-        await NotificationService.cancel(idCounter);
-      }
-      idCounter++;
-    }
-    print(
-      'PrayerNotif: Scheduling complete (exactAlarm=${isExactAlarmGranted.value})',
-    );
+    await AdzanService.to.reschedule();
   }
 
   void _updateCountdown() {
@@ -421,7 +323,6 @@ class PrayerTimeDetailController extends GetxController {
       _prayerArrivalTime = now;
       isPrayerArrived.value = true;
       countdown.value = 'Telah tiba';
-      _playNotification(nextPrayerName.value);
       return;
     }
 
@@ -435,28 +336,6 @@ class PrayerTimeDetailController extends GetxController {
     final minutes = (difference.inMinutes % 60).toString().padLeft(2, '0');
     final seconds = (difference.inSeconds % 60).toString().padLeft(2, '0');
     countdown.value = '-$hours:$minutes:$seconds';
-  }
-
-  Future<void> _playNotification(String prayerName) async {
-    final setting =
-        notificationSettings[prayerName] ??
-        (isImsakOrTerbit(prayerName) ? 'silent' : 'adzan');
-
-    if (setting == 'silent') return;
-
-    try {
-      if (setting == 'beep') {
-        await player.play(AssetSource('audio/beep.wav'));
-      } else if (setting == 'adzan') {
-        if (prayerName.toLowerCase() == 'subuh') {
-          await player.play(AssetSource('audio/adzan_subuh.mp3'));
-        } else {
-          await player.play(AssetSource('audio/adzan_general.mp3'));
-        }
-      }
-    } catch (e) {
-      AppToast.error(message: 'Gagal memutar audio');
-    }
   }
 
   void _calculateNextPrayer() {

@@ -39,6 +39,8 @@
 	<string>Aplikasi membutuhkan akses lokasi untuk menentukan waktu sholat dan arah kiblat.</string>
 	<key>NSMicrophoneUsageDescription</key>
 	<string>Aplikasi membutuhkan akses mikrofon untuk fitur pencarian suara atau rekaman.</string>
+	<key>NSPhotoLibraryAddUsageDescription</key>
+	<string>Aplikasi memerlukan izin untuk menyimpan sertifikat ke galeri.</string>
 	<key>NSPhotoLibraryUsageDescription</key>
 	<string>Aplikasi membutuhkan akses galeri untuk mengunggah foto profil atau bukti pembayaran.</string>
 	<key>UIApplicationSceneManifest</key>

@@ -2,14 +2,11 @@ class Url {
   // static const String baseUrl = 'https://quran.titiktolak.com';
   // static const String baseUrl = 'http://10.0.2.2:8000';
   static const String baseUrl = 'http://127.0.0.1:8000';
-  //   static const String reverbWsUrl =
-  //       'wss://quran.titiktolak.com:8080/app/xgiojz5vzlaexs8rzjpj';
-  static const String reverbWsUrl =
-      'ws://127.0.0.1:8080/app/xgiojz5vzlaexs8rzjpj';
   static const String quranPage = '/api/quran';
   static const String dropdownSurah = '/api/quran/dropdown-surah';
   static const String dropdownJuz = '/api/quran/dropdown-juz';
   static const String dropdownPage = '/api/quran/dropdown-page';
+  static const String quranTafsir = '/api/quran/tafsir';
   static const String loginGoogle = '/api/login/google';
   static const String loginApple = '/api/login/apple';
   static const String login = '/api/login';
@@ -70,6 +67,8 @@ class Url {
 
   // Event
   static const String myEventRegistrations = '/api/events/my-registrations';
+  static String eventCertificate(int registrationId) =>
+      '/api/event-registrations/$registrationId/certificate';
 
   static const String appShareLeaderboard = '/api/app-share/leaderboard';
   static String appShareReferrals(int id) =>
@@ -109,6 +108,7 @@ class Url {
   static const String memorizationLeaderboard = '/api/memorization/leaderboard';
   static const String dzikirStats = '/api/dzikir/stats';
   static const String dzikirView = '/api/dzikir/view';
+  static String dzikirAudio(String slug) => '$baseUrl/api/dzikir/audio/$slug';
 
   static const String deleteAccount = '/api/delete-account';
   static const String reciters = '/api/reciters';
@@ -117,6 +117,8 @@ class Url {
   // Chatbot API
   static const String chatBotSessions = '/api/chatbot/sessions';
   static const String chatBotSend = '/api/chatbot/send';
+  static const String chatBotRealtime = '/api/chatbot/realtime';
+  static const String chatBotRealtimeAuth = '/api/chatbot/realtime/auth';
 
   // Arabic Learning API
   static const String arabicRoadmap = '/api/arabic-learning/roadmap';

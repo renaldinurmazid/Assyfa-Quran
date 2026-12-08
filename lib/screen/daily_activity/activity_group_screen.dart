@@ -3,8 +3,8 @@ import 'package:get/get.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:quran_app/models/daily_activity/activity_group_model.dart';
 import 'package:quran_app/screen/daily_activity/activity_group_controller.dart';
+import 'package:quran_app/screen/daily_activity/daily_activity_style.dart';
 import 'package:quran_app/screen/daily_activity/text_input_dialog.dart';
-import 'package:quran_app/theme/app_color.dart';
 import 'package:quran_app/theme/font.dart';
 
 class ActivityGroupScreen extends StatelessWidget {
@@ -15,20 +15,33 @@ class ActivityGroupScreen extends StatelessWidget {
     if (Get.isRegistered<ActivityGroupController>()) {
       Get.delete<ActivityGroupController>();
     }
+    // Jangan membaca Theme/MediaQuery di sini: rebuild akan membuat ulang controller.
     final controller = Get.put(ActivityGroupController());
+    return _ActivityGroupView(controller: controller);
+  }
+}
+
+class _ActivityGroupView extends StatelessWidget {
+  final ActivityGroupController controller;
+  const _ActivityGroupView({required this.controller});
+
+  @override
+  Widget build(BuildContext context) {
+    final style = DaStyle.of(context);
 
     return Scaffold(
+      backgroundColor: style.background,
       appBar: AppBar(
-        title: Obx(
-          () => Text(
-            controller.detail.value?.group.name ?? 'Grup Aktivitas',
-            style: pSemiBold16,
-          ),
-        ),
-        centerTitle: true,
-        leading: IconButton(
-          onPressed: () => Get.back(),
-          icon: const Icon(LucideIcons.arrowLeft, size: 20),
+        backgroundColor: style.background,
+        scrolledUnderElevation: 0,
+        centerTitle: false,
+        toolbarHeight: 68,
+        leadingWidth: 64,
+        titleSpacing: 6,
+        leading: const DaBackButton(),
+        title: Text(
+          'Grup Aktivitas',
+          style: pBold18.copyWith(color: style.text),
         ),
         actions: [
           Obx(() {
@@ -36,69 +49,126 @@ class ActivityGroupScreen extends StatelessWidget {
               return const SizedBox.shrink();
             }
             return PopupMenuButton<String>(
-              icon: const Icon(LucideIcons.ellipsisVertical, size: 20),
+              tooltip: 'Opsi grup',
+              icon: Icon(
+                LucideIcons.ellipsisVertical,
+                size: 20,
+                color: style.text,
+              ),
+              color: style.card,
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(16),
+              ),
               onSelected: (v) {
                 if (v == 'rename') _renameDialog(controller);
                 if (v == 'delete') _deleteDialog(controller);
               },
-              itemBuilder: (_) => const [
-                PopupMenuItem(value: 'rename', child: Text('Ubah nama grup')),
-                PopupMenuItem(
-                  value: 'delete',
-                  child: Text(
-                    'Hapus grup',
-                    style: TextStyle(color: Colors.red),
-                  ),
+              itemBuilder: (_) => [
+                daMenuItem('rename', LucideIcons.pencil, 'Ubah nama grup'),
+                daMenuItem(
+                  'delete',
+                  LucideIcons.trash2,
+                  'Hapus grup',
+                  color: style.danger,
                 ),
               ],
             );
           }),
+          const SizedBox(width: 8),
         ],
       ),
       body: SafeArea(
         child: Obx(() {
           final detail = controller.detail.value;
           if (detail == null) {
+            if (controller.isLoading.value) {
+              return Center(
+                child: CircularProgressIndicator(
+                  strokeWidth: 2.5,
+                  color: style.accent,
+                ),
+              );
+            }
             return Center(
-              child: controller.isLoading.value
-                  ? const CircularProgressIndicator(strokeWidth: 2)
-                  : TextButton(
-                      onPressed: controller.load,
-                      child: const Text('Coba lagi'),
-                    ),
+              child: SingleChildScrollView(
+                child: DaMessage(
+                  icon: LucideIcons.wifiOff,
+                  title: 'Gagal memuat grup',
+                  message: 'Periksa koneksi internet, lalu coba lagi.',
+                  actionLabel: 'Coba lagi',
+                  actionIcon: LucideIcons.refreshCw,
+                  onAction: controller.load,
+                ),
+              ),
             );
           }
           return RefreshIndicator(
+            color: style.accent,
             onRefresh: controller.load,
             child: ListView(
               physics: const AlwaysScrollableScrollPhysics(
                 parent: BouncingScrollPhysics(),
               ),
-              padding: const EdgeInsets.fromLTRB(16, 12, 16, 32),
+              padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
               children: [
-                _CodeCard(controller: controller, group: detail.group),
+                _CodeCard(
+                  controller: controller,
+                  group: detail.group,
+                  memberCount: detail.members.length,
+                ),
+                const SizedBox(height: 14),
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Icon(LucideIcons.info, size: 15, color: style.muted),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Text(
+                        'Anggota baru bergabung lewat Aktivitas Harian → Buat / gabung grup.',
+                        style: pRegular12.copyWith(
+                          color: style.muted,
+                          height: 1.5,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
                 const SizedBox(height: 24),
-                Text('Anggota (${detail.members.length})', style: pBold14),
+                Text('Anggota', style: pBold16.copyWith(color: style.text)),
                 const SizedBox(height: 12),
-                for (final m in detail.members)
-                  _MemberTile(
-                    controller: controller,
-                    member: m,
-                    canRemove: detail.group.isOwner && !m.isOwner,
+                Container(
+                  padding: const EdgeInsets.symmetric(vertical: 4),
+                  decoration: style.box(),
+                  child: Column(
+                    children: [
+                      for (final (i, m) in detail.members.indexed) ...[
+                        if (i > 0)
+                          Divider(
+                            height: 1,
+                            indent: 16,
+                            endIndent: 16,
+                            color: style.line,
+                          ),
+                        _MemberTile(
+                          controller: controller,
+                          member: m,
+                          canRemove: detail.group.isOwner && !m.isOwner,
+                        ),
+                      ],
+                    ],
                   ),
+                ),
                 if (!detail.group.isOwner) ...[
                   const SizedBox(height: 24),
-                  OutlinedButton.icon(
+                  FilledButton.icon(
                     onPressed: () => _leaveDialog(controller),
                     icon: const Icon(LucideIcons.logOut, size: 18),
                     label: const Text('Keluar dari grup'),
-                    style: OutlinedButton.styleFrom(
-                      foregroundColor: Colors.red,
-                      side: const BorderSide(color: Colors.red),
-                      padding: const EdgeInsets.symmetric(vertical: 14),
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(14),
+                    style: style.filledButton.copyWith(
+                      backgroundColor: WidgetStatePropertyAll(
+                        style.tint(style.danger),
                       ),
+                      foregroundColor: WidgetStatePropertyAll(style.danger),
                     ),
                   ),
                 ],
@@ -114,55 +184,105 @@ class ActivityGroupScreen extends StatelessWidget {
 class _CodeCard extends StatelessWidget {
   final ActivityGroupController controller;
   final ActivityGroup group;
-  const _CodeCard({required this.controller, required this.group});
+  final int memberCount;
+  const _CodeCard({
+    required this.controller,
+    required this.group,
+    required this.memberCount,
+  });
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: AppColor.primaryColor.withValues(alpha: 0.08),
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(
-          color: AppColor.primaryColor.withValues(alpha: 0.25),
-          width: 0.8,
-        ),
-      ),
+    final style = DaStyle.of(context);
+    final faded = Colors.white.withValues(alpha: 0.75);
+
+    return DaHeroCard(
       child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
+          Container(
+            padding: const EdgeInsets.all(14),
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              color: Colors.white.withValues(alpha: 0.16),
+            ),
+            child: const Icon(
+              LucideIcons.usersRound,
+              size: 28,
+              color: Colors.white,
+            ),
+          ),
+          const SizedBox(height: 12),
           Text(
-            'Kode grup',
-            style: pRegular12.copyWith(color: AppColor.globalTextSecondary),
+            group.name,
+            textAlign: TextAlign.center,
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
+            style: pBold20.copyWith(color: Colors.white),
           ),
           const SizedBox(height: 4),
+          Text(
+            '$memberCount anggota',
+            style: pRegular12.copyWith(color: faded),
+          ),
+          const SizedBox(height: 18),
+          Container(
+            width: double.infinity,
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+            decoration: BoxDecoration(
+              color: Colors.white.withValues(alpha: 0.12),
+              borderRadius: BorderRadius.circular(18),
+              border: Border.all(color: Colors.white.withValues(alpha: 0.22)),
+            ),
+            child: Column(
+              children: [
+                Text('Kode grup', style: pRegular12.copyWith(color: faded)),
+                const SizedBox(height: 6),
+                FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: SelectableText(
+                    group.code,
+                    maxLines: 1,
+                    style: pBold24.copyWith(
+                      fontSize: 30,
+                      letterSpacing: 6,
+                      color: Colors.white,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 12),
           Row(
             children: [
               Expanded(
-                child: Text(
-                  group.code,
-                  style: pBold24.copyWith(
-                    letterSpacing: 4,
-                    color: AppColor.primaryColor,
+                child: FilledButton.icon(
+                  onPressed: controller.copyCode,
+                  icon: const Icon(LucideIcons.copy, size: 16),
+                  label: const Text('Salin'),
+                  style: style.filledButton.copyWith(
+                    backgroundColor: WidgetStatePropertyAll(
+                      Colors.white.withValues(alpha: 0.18),
+                    ),
+                    foregroundColor: const WidgetStatePropertyAll(Colors.white),
                   ),
                 ),
               ),
-              IconButton(
-                tooltip: 'Salin',
-                onPressed: controller.copyCode,
-                icon: const Icon(LucideIcons.copy, size: 20),
-              ),
-              IconButton(
-                tooltip: 'Bagikan',
-                onPressed: controller.shareCode,
-                icon: const Icon(LucideIcons.share2, size: 20),
+              const SizedBox(width: 10),
+              Expanded(
+                child: FilledButton.icon(
+                  onPressed: controller.shareCode,
+                  icon: const Icon(LucideIcons.share2, size: 16),
+                  label: const Text('Bagikan'),
+                  style: style.filledButton.copyWith(
+                    backgroundColor: const WidgetStatePropertyAll(Colors.white),
+                    foregroundColor: WidgetStatePropertyAll(
+                      style.heroColors.last,
+                    ),
+                  ),
+                ),
               ),
             ],
-          ),
-          const SizedBox(height: 4),
-          Text(
-            'Anggota baru bergabung lewat Aktivitas Harian → Buat / gabung grup.',
-            style: pRegular12.copyWith(color: AppColor.globalTextSecondary),
           ),
         ],
       ),
@@ -182,50 +302,54 @@ class _MemberTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final picture = member.profilePicture;
+    final style = DaStyle.of(context);
     return Padding(
-      padding: const EdgeInsets.only(bottom: 12),
-      child: Row(
-        children: [
-          CircleAvatar(
-            radius: 18,
-            backgroundColor: AppColor.globalBorder,
-            backgroundImage: (picture != null && picture.isNotEmpty)
-                ? NetworkImage(picture)
-                : null,
-            child: (picture == null || picture.isEmpty)
-                ? const Icon(LucideIcons.user, size: 16)
-                : null,
-          ),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Text(
-              member.name,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: pSemiBold14,
-            ),
-          ),
-          if (member.isOwner)
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-              decoration: BoxDecoration(
-                color: AppColor.primaryColor.withValues(alpha: 0.12),
-                borderRadius: BorderRadius.circular(10),
-              ),
+      padding: EdgeInsets.fromLTRB(16, 8, canRemove ? 8 : 16, 8),
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(minHeight: 48),
+        child: Row(
+          children: [
+            DaAvatar(name: member.name, picture: member.profilePicture),
+            const SizedBox(width: 12),
+            Expanded(
               child: Text(
-                'Pembuat',
-                style: pSemiBold12.copyWith(color: AppColor.primaryColor),
+                member.name,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: pSemiBold14.copyWith(color: style.text),
               ),
             ),
-          if (canRemove)
-            IconButton(
-              tooltip: 'Keluarkan',
-              onPressed: () => _removeDialog(controller, member),
-              icon: const Icon(LucideIcons.userMinus, size: 18),
-              color: Colors.red,
-            ),
-        ],
+            if (member.isOwner)
+              Container(
+                margin: const EdgeInsets.only(left: 8),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 10,
+                  vertical: 5,
+                ),
+                decoration: BoxDecoration(
+                  color: style.tint(style.gold),
+                  borderRadius: BorderRadius.circular(20),
+                ),
+                child: Row(
+                  children: [
+                    Icon(LucideIcons.crown, size: 13, color: style.gold),
+                    const SizedBox(width: 5),
+                    Text(
+                      'Pembuat',
+                      style: pSemiBold12.copyWith(color: style.text),
+                    ),
+                  ],
+                ),
+              ),
+            if (canRemove)
+              IconButton(
+                tooltip: 'Keluarkan',
+                onPressed: () => _removeDialog(controller, member),
+                icon: const Icon(LucideIcons.userMinus, size: 18),
+                color: style.danger,
+              ),
+          ],
+        ),
       ),
     );
   }
@@ -243,45 +367,24 @@ void _renameDialog(ActivityGroupController controller) {
 }
 
 void _deleteDialog(ActivityGroupController controller) {
-  Get.dialog(
-    AlertDialog(
-      title: Text('Hapus grup?', style: pBold18),
-      content: const Text(
+  showDaConfirm(
+    icon: LucideIcons.trash2,
+    title: 'Hapus grup?',
+    message:
         'Grup, daftar aktivitasnya, dan seluruh riwayat centang anggota akan '
         'dihapus untuk semua orang. Tindakan ini tidak bisa dibatalkan.',
-      ),
-      actions: [
-        TextButton(onPressed: () => Get.back(), child: const Text('Batal')),
-        TextButton(
-          onPressed: () {
-            Get.back();
-            controller.deleteGroup();
-          },
-          child: const Text('Hapus', style: TextStyle(color: Colors.red)),
-        ),
-      ],
-    ),
+    confirmLabel: 'Hapus',
+    onConfirm: controller.deleteGroup,
   );
 }
 
 void _leaveDialog(ActivityGroupController controller) {
-  Get.dialog(
-    AlertDialog(
-      title: Text('Keluar dari grup?', style: pBold18),
-      content: const Text(
-        'Anda bisa bergabung lagi nanti dengan kode grup yang sama.',
-      ),
-      actions: [
-        TextButton(onPressed: () => Get.back(), child: const Text('Batal')),
-        TextButton(
-          onPressed: () {
-            Get.back();
-            controller.leaveGroup();
-          },
-          child: const Text('Keluar', style: TextStyle(color: Colors.red)),
-        ),
-      ],
-    ),
+  showDaConfirm(
+    icon: LucideIcons.logOut,
+    title: 'Keluar dari grup?',
+    message: 'Anda bisa bergabung lagi nanti dengan kode grup yang sama.',
+    confirmLabel: 'Keluar',
+    onConfirm: controller.leaveGroup,
   );
 }
 
@@ -289,20 +392,11 @@ void _removeDialog(
   ActivityGroupController controller,
   ActivityGroupMember member,
 ) {
-  Get.dialog(
-    AlertDialog(
-      title: Text('Keluarkan anggota?', style: pBold18),
-      content: Text('${member.name} tidak akan lagi melihat grup ini.'),
-      actions: [
-        TextButton(onPressed: () => Get.back(), child: const Text('Batal')),
-        TextButton(
-          onPressed: () {
-            Get.back();
-            controller.removeMember(member);
-          },
-          child: const Text('Keluarkan', style: TextStyle(color: Colors.red)),
-        ),
-      ],
-    ),
+  showDaConfirm(
+    icon: LucideIcons.userMinus,
+    title: 'Keluarkan anggota?',
+    message: '${member.name} tidak akan lagi melihat grup ini.',
+    confirmLabel: 'Keluarkan',
+    onConfirm: () => controller.removeMember(member),
   );
 }
