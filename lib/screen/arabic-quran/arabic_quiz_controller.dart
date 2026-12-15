@@ -101,12 +101,6 @@ class ArabicQuizController extends GetxController {
           .map((e) => ArabicQuiz.fromJson(e))
           .toList();
 
-      // The shuffled order is the starting answer of an ordering question.
-      for (final quiz in quizzes) {
-        if (quiz.type == ArabicQuizType.ordering) {
-          answers[quiz.id] = quiz.options.map((o) => o.id).toList();
-        }
-      }
       _startTimer();
     } on DioException catch (e) {
       AppToast.error(
@@ -152,7 +146,7 @@ class ArabicQuizController extends GetxController {
       case ArabicQuizType.matching:
         return answer is Map && answer.length >= quiz.left.length;
       case ArabicQuizType.ordering:
-        return answer is List && answer.isNotEmpty;
+        return answer is List && answer.length == quiz.options.length;
       default:
         return answer != null;
     }

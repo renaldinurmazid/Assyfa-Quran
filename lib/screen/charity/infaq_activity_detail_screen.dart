@@ -104,6 +104,11 @@ class InfaqActivityDetailScreen extends StatelessWidget {
                   _buildCampaignCard(context, donation.campaign),
                   const SizedBox(height: 16),
 
+                  if (donation.isDaily) ...[
+                    _buildDailyProgress(context, donation),
+                    const SizedBox(height: 16),
+                  ],
+
                   // 3. Payment Code / QRIS Card (if unpaid)
                   if (isUnpaid) ...[
                     if (payment.qrUrl != null && payment.qrUrl!.isNotEmpty)
@@ -141,6 +146,73 @@ class InfaqActivityDetailScreen extends StatelessWidget {
         }
         return _buildBottomAction(context, donation);
       }),
+    );
+  }
+
+  Widget _buildDailyProgress(
+    BuildContext context,
+    DonationDetailItem donation,
+  ) {
+    final done = donation.dailyRecords.length;
+    final amount = NumberFormat.decimalPattern(
+      'id',
+    ).format(donation.dailyAmount);
+    final muted = pRegular12.copyWith(color: AppColor.globalTextSecondary);
+
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: context.theme.colorScheme.surface,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: AppColor.globalBorder),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text('Infaq ${donation.dailyDays} Hari', style: pSemiBold14),
+          const SizedBox(height: 4),
+          Text('Rp$amount per hari, $done hari sudah tercatat', style: muted),
+          const SizedBox(height: 10),
+          LinearProgressIndicator(
+            value: donation.dailyDays == 0 ? 0 : done / donation.dailyDays,
+            minHeight: 8,
+            borderRadius: BorderRadius.circular(8),
+            color: AppColor.primaryColor,
+            backgroundColor: AppColor.primaryColor.withOpacity(0.15),
+          ),
+          const SizedBox(height: 10),
+          if (done == 0)
+            Text(
+              donation.status == 'success'
+                  ? 'Catatan pertama dibuat pukul 05.00 WIB berikutnya.'
+                  : 'Pencatatan dimulai setelah pembayaran lunas.',
+              style: muted,
+            ),
+          // Newest first.
+          for (final record in donation.dailyRecords.reversed)
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 4),
+              child: Row(
+                children: [
+                  const Icon(
+                    Icons.check_circle_rounded,
+                    size: 16,
+                    color: AppColor.primaryColor,
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text('Hari ke-${record.dayNumber}', style: muted),
+                  ),
+                  Text(
+                    DateFormat('dd/MM/yyyy').format(record.date),
+                    style: muted,
+                  ),
+                ],
+              ),
+            ),
+        ],
+      ),
     );
   }
 

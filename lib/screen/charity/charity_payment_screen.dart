@@ -67,6 +67,7 @@ class CharityPaymentScreen extends StatelessWidget {
                       const SizedBox(height: 18),
                     ],
                     _buildNominalInfaq(),
+                    if (controller.isGeneral) _buildDailyOption(),
                     const SizedBox(height: 18),
                     _buildInfoDonatur(),
                     const SizedBox(height: 18),
@@ -112,9 +113,9 @@ class CharityPaymentScreen extends StatelessWidget {
       ),
       child: Obx(() {
         final isReady = controller.isFormValid && !controller.isLoading.value;
-        final totalText = controller.selectedNominal.value.isEmpty
-            ? '0'
-            : controller.selectedNominal.value;
+        final totalText = NumberFormat.decimalPattern(
+          'id',
+        ).format(controller.totalValue);
 
         return Row(
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -124,7 +125,9 @@ class CharityPaymentScreen extends StatelessWidget {
               mainAxisSize: MainAxisSize.min,
               children: [
                 Text(
-                  "Total Infaq",
+                  controller.isDaily.value
+                      ? "Total ${CharityPaymentController.dailyDays} Hari"
+                      : "Total Infaq",
                   style: pSemiBold12.copyWith(
                     color: AppColor.globalTextSecondary,
                   ),
@@ -162,6 +165,44 @@ class CharityPaymentScreen extends StatelessWidget {
                     ),
             ),
           ],
+        );
+      }),
+    );
+  }
+
+  Widget _buildDailyOption() {
+    final controller = Get.find<CharityPaymentController>();
+    const days = CharityPaymentController.dailyDays;
+    final format = NumberFormat.decimalPattern('id');
+
+    return Container(
+      margin: const EdgeInsets.fromLTRB(14, 12, 14, 0),
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: AppColor.globalBorder, width: 0.5),
+      ),
+      child: Obx(() {
+        final isDaily = controller.isDaily.value;
+        final nominal = controller.nominalValue;
+
+        return CheckboxListTile(
+          value: isDaily,
+          onChanged: (value) => controller.toggleDaily(value ?? false),
+          activeColor: AppColor.primaryColor,
+          controlAffinity: ListTileControlAffinity.leading,
+          title: Text(
+            'Infaq $days hari berturut-turut',
+            style: pSemiBold14.copyWith(color: AppColor.globalTextSecondary),
+          ),
+          subtitle: Text(
+            isDaily && nominal > 0
+                ? 'Rp${format.format(nominal)} x $days hari = '
+                      'Rp${format.format(controller.totalValue)}, dibayar '
+                      'sekarang. Infaq dicatat setiap hari pukul 05.00 WIB.'
+                : 'Nominal di atas menjadi infaq per hari, dibayar di awal '
+                      'untuk $days hari.',
+            style: pRegular12.copyWith(color: AppColor.globalTextSecondary),
+          ),
         );
       }),
     );

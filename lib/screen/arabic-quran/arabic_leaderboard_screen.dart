@@ -1,18 +1,15 @@
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:get/get.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:quran_app/models/arabic_learning/arabic_leaderboard_model.dart';
 import 'package:quran_app/screen/arabic-quran/arabic_leaderboard_controller.dart';
 import 'package:quran_app/screen/arabic-quran/arabic_widgets.dart';
-import 'package:quran_app/theme/app_color.dart';
 import 'package:quran_app/theme/font.dart';
 
-const _gold = Color(0xFFF5B301);
-const _silver = Color(0xFF9AA5B1);
-const _bronze = Color(0xFFCD7F32);
-
-/// XP ranking of all learners in the Arabic course.
+/// XP ranking of all learners in the Arabic course: a podium for the top three,
+/// the rest as a list and the caller's own standing pinned below.
 class ArabicLeaderboardScreen extends StatefulWidget {
   const ArabicLeaderboardScreen({super.key});
 
@@ -41,67 +38,110 @@ class _ArabicLeaderboardScreenState extends State<ArabicLeaderboardScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final colorScheme = context.theme.colorScheme;
+    final p = ArabicPalette.of(context);
 
-    return Scaffold(
-      backgroundColor: colorScheme.surface,
-      appBar: AppBar(
-        backgroundColor: colorScheme.surface,
-        elevation: 0,
-        scrolledUnderElevation: 0,
-        leading: IconButton(
-          icon: const Icon(LucideIcons.arrowLeft),
-          onPressed: () => Get.back(),
-        ),
-        title: Text('Leaderboard', style: pSemiBold16),
-        centerTitle: false,
-      ),
-      body: RefreshIndicator(
-        onRefresh: controller.refreshBoard,
-        child: Obx(() {
-          if (controller.isLoading.value && controller.entries.isEmpty) {
-            return ListView(
-              physics: const AlwaysScrollableScrollPhysics(),
-              padding: const EdgeInsets.all(16),
-              children: const [
-                ArabicShimmerBox(height: 120),
-                ArabicShimmerBox(height: 64),
-                ArabicShimmerBox(height: 64),
-                ArabicShimmerBox(height: 64),
-              ],
-            );
-          }
-
-          if (controller.entries.isEmpty) {
-            return _EmptyState(
-              failed: controller.failed.value,
-              onRetry: controller.refreshBoard,
-            );
-          }
-
-          final myId = controller.myStat.value?.userId;
-          return ListView(
-            controller: scroll,
-            physics: const AlwaysScrollableScrollPhysics(
-              parent: BouncingScrollPhysics(),
-            ),
-            padding: const EdgeInsets.fromLTRB(16, 4, 16, 40),
-            children: [
-              if (controller.myStat.value != null)
-                ArabicReveal(
-                  child: _MyRankCard(stat: controller.myStat.value!),
-                ),
-              const SizedBox(height: 22),
-              Padding(
-                padding: const EdgeInsets.only(left: 4, bottom: 10),
-                child: Text(
-                  '${controller.total.value} pelajar',
-                  style: pSemiBold12.copyWith(
-                    color: colorScheme.onSurfaceVariant,
+    return AnnotatedRegion<SystemUiOverlayStyle>(
+      value: SystemUiOverlayStyle.light,
+      child: Scaffold(
+        backgroundColor: context.theme.colorScheme.surface,
+        body: Column(
+          children: [
+            Container(
+              color: p.primary,
+              child: SafeArea(
+                bottom: false,
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(20, 8, 20, 8),
+                  child: Row(
+                    children: [
+                      ArabicCircleButton(
+                        icon: LucideIcons.arrowLeft,
+                        tooltip: 'Kembali',
+                        background: Colors.white.withValues(alpha: 0.18),
+                        color: Colors.white,
+                        onTap: () => Get.back(),
+                      ),
+                      Expanded(
+                        child: Text(
+                          'Peringkat',
+                          style: pBold16.copyWith(color: Colors.white),
+                          textAlign: TextAlign.center,
+                        ),
+                      ),
+                      const SizedBox(width: 40),
+                    ],
                   ),
                 ),
               ),
-              for (final entry in controller.entries)
+            ),
+            Expanded(
+              child: RefreshIndicator(
+                onRefresh: controller.refreshBoard,
+                child: Obx(() => _list(context)),
+              ),
+            ),
+          ],
+        ),
+        bottomNavigationBar: Obx(() {
+          final me = controller.myStat.value;
+          if (me == null) return const SizedBox.shrink();
+          return _MyRank(stat: me);
+        }),
+      ),
+    );
+  }
+
+  Widget _list(BuildContext context) {
+    final p = ArabicPalette.of(context);
+
+    if (controller.isLoading.value && controller.entries.isEmpty) {
+      return ListView(
+        physics: const AlwaysScrollableScrollPhysics(),
+        padding: const EdgeInsets.all(20),
+        children: const [
+          ArabicShimmerBox(height: 200),
+          ArabicShimmerBox(height: 64),
+          ArabicShimmerBox(height: 64),
+          ArabicShimmerBox(height: 64),
+        ],
+      );
+    }
+
+    if (controller.entries.isEmpty) {
+      final failed = controller.failed.value;
+      return ArabicEmptyState(
+        pose: failed ? NunaPose.tidur : NunaPose.senang,
+        title: failed ? 'Leaderboard belum bisa dimuat' : 'Belum ada peringkat',
+        subtitle: failed
+            ? 'Periksa koneksi internet, lalu coba lagi.'
+            : 'Selesaikan pelajaran untuk mendapat XP dan masuk peringkat.',
+        onRetry: failed ? controller.refreshBoard : null,
+      );
+    }
+
+    final myId = controller.myStat.value?.userId;
+    final top = controller.entries.take(3).toList();
+    final rest = controller.entries.skip(3).toList();
+
+    return ListView(
+      controller: scroll,
+      physics: const AlwaysScrollableScrollPhysics(
+        parent: ClampingScrollPhysics(),
+      ),
+      padding: const EdgeInsets.only(bottom: 16),
+      children: [
+        _Podium(top: top, myId: myId),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(20, 18, 20, 0),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text(
+                '${controller.total.value} pelajar',
+                style: pBold12.copyWith(color: p.muted),
+              ),
+              const SizedBox(height: 10),
+              for (final entry in rest)
                 _EntryTile(entry: entry, isMe: entry.userId == myId),
               if (controller.isLoadingMore.value)
                 const Padding(
@@ -115,79 +155,6 @@ class _ArabicLeaderboardScreenState extends State<ArabicLeaderboardScreen> {
                   ),
                 ),
             ],
-          );
-        }),
-      ),
-    );
-  }
-}
-
-class _EmptyState extends StatelessWidget {
-  final bool failed;
-  final Future<void> Function() onRetry;
-  const _EmptyState({required this.failed, required this.onRetry});
-
-  @override
-  Widget build(BuildContext context) {
-    final colorScheme = context.theme.colorScheme;
-    return ListView(
-      physics: const AlwaysScrollableScrollPhysics(),
-      children: [
-        SizedBox(
-          height: MediaQuery.of(context).size.height * 0.6,
-          child: Center(
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 32),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Container(
-                    padding: const EdgeInsets.all(20),
-                    decoration: BoxDecoration(
-                      color: colorScheme.primary.withValues(alpha: 0.1),
-                      shape: BoxShape.circle,
-                    ),
-                    child: Icon(
-                      failed ? LucideIcons.wifiOff : LucideIcons.trophy,
-                      size: 32,
-                      color: colorScheme.primary,
-                    ),
-                  ),
-                  const SizedBox(height: 16),
-                  Text(
-                    failed
-                        ? 'Leaderboard belum bisa dimuat'
-                        : 'Belum ada peringkat',
-                    style: pBold16,
-                  ),
-                  const SizedBox(height: 4),
-                  Text(
-                    failed
-                        ? 'Periksa koneksi internet, lalu coba lagi.'
-                        : 'Selesaikan pelajaran untuk mendapat XP dan masuk peringkat.',
-                    style: pMedium12.copyWith(
-                      color: colorScheme.onSurfaceVariant,
-                    ),
-                    textAlign: TextAlign.center,
-                  ),
-                  if (failed) ...[
-                    const SizedBox(height: 16),
-                    FilledButton(
-                      onPressed: onRetry,
-                      style: FilledButton.styleFrom(
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(12),
-                        ),
-                      ),
-                      child: Text(
-                        'Coba lagi',
-                        style: pSemiBold14.copyWith(color: Colors.white),
-                      ),
-                    ),
-                  ],
-                ],
-              ),
-            ),
           ),
         ),
       ],
@@ -195,77 +162,74 @@ class _EmptyState extends StatelessWidget {
   }
 }
 
-/// The caller's own standing, shown above the list.
-class _MyRankCard extends StatelessWidget {
-  final ArabicLeaderboardEntry stat;
-  const _MyRankCard({required this.stat});
+class _Podium extends StatelessWidget {
+  final List<ArabicLeaderboardEntry> top;
+  final int? myId;
+  const _Podium({required this.top, required this.myId});
 
   @override
   Widget build(BuildContext context) {
-    final base = context.isDarkMode
-        ? AppColor.primaryColorDark
-        : AppColor.primaryColor;
-    final ranked = stat.rank != null;
+    final p = ArabicPalette.of(context);
 
-    return ArabicGradientCard(
-      color: base,
-      child: Row(
-        children: [
-          _Avatar(entry: stat, size: 52, ring: Colors.white),
-          const SizedBox(width: 14),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  'Peringkat kamu',
-                  style: pMedium12.copyWith(
-                    color: Colors.white.withValues(alpha: 0.75),
-                  ),
-                ),
-                Text(
-                  ranked ? '#${stat.rank}' : 'Belum berperingkat',
-                  style: pBold24.copyWith(
-                    color: Colors.white,
-                    fontSize: ranked ? 32 : 18,
-                    height: 1.15,
-                  ),
-                ),
-                if (!ranked)
-                  Text(
-                    'Selesaikan pelajaran untuk mendapat XP',
-                    style: pMedium10.copyWith(
-                      color: Colors.white.withValues(alpha: 0.75),
-                    ),
-                  ),
-              ],
+    // Second place on the left, first in the middle, third on the right.
+    Widget column(int i) {
+      if (i >= top.length) return const Expanded(child: SizedBox.shrink());
+      final entry = top[i];
+      final first = i == 0;
+
+      return Expanded(
+        child: Column(
+          children: [
+            _Avatar(entry: entry, size: first ? 66 : 54, ring: Colors.white),
+            const SizedBox(height: 6),
+            Text(
+              entry.userId == myId ? '${entry.name} (kamu)' : entry.name,
+              style: pBold12.copyWith(color: Colors.white),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
             ),
-          ),
-          Column(
-            crossAxisAlignment: CrossAxisAlignment.end,
-            children: [
-              Row(
-                children: [
-                  Text(
-                    '${stat.totalXp}',
-                    style: pBold20.copyWith(color: Colors.white),
-                  ),
-                  const SizedBox(width: 4),
-                  Icon(
-                    LucideIcons.zap,
-                    size: 18,
-                    color: AppColor.secondaryColor,
-                  ),
-                ],
+            Text(
+              '${entry.totalXp} XP',
+              style: pSemiBold10.copyWith(
+                color: Colors.white.withValues(alpha: 0.75),
               ),
-              Text(
-                'Total XP',
-                style: pMedium10.copyWith(
-                  color: Colors.white.withValues(alpha: 0.75),
+            ),
+            const SizedBox(height: 6),
+            Container(
+              width: double.infinity,
+              height: const [100.0, 72.0, 56.0][i],
+              alignment: Alignment.center,
+              decoration: BoxDecoration(
+                color: first ? p.amber : Colors.white.withValues(alpha: 0.18),
+                borderRadius: const BorderRadius.vertical(
+                  top: Radius.circular(16),
                 ),
               ),
-            ],
-          ),
+              child: Text(
+                '${entry.rank ?? i + 1}',
+                style: pBold24.copyWith(color: Colors.white, fontSize: 30),
+              ),
+            ),
+          ],
+        ),
+      );
+    }
+
+    return Container(
+      padding: const EdgeInsets.fromLTRB(20, 8, 20, 0),
+      decoration: BoxDecoration(
+        color: p.primary,
+        borderRadius: const BorderRadius.vertical(bottom: Radius.circular(32)),
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.end,
+        children: [
+          column(1),
+          const SizedBox(width: 10),
+          column(0),
+          const SizedBox(width: 10),
+          column(2),
         ],
       ),
     );
@@ -277,40 +241,28 @@ class _EntryTile extends StatelessWidget {
   final bool isMe;
   const _EntryTile({required this.entry, required this.isMe});
 
-  Color? get _medal => switch (entry.rank) {
-    1 => _gold,
-    2 => _silver,
-    3 => _bronze,
-    _ => null,
-  };
-
   @override
   Widget build(BuildContext context) {
-    final colorScheme = context.theme.colorScheme;
-    final primary = colorScheme.primary;
-    final medal = _medal;
+    final p = ArabicPalette.of(context);
 
     return Container(
       margin: const EdgeInsets.only(bottom: 10),
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
       decoration: arabicCardDecoration(
         context,
-        accent: isMe ? primary : medal,
+        border: isMe ? p.primary : null,
+        fill: isMe ? p.primaryTint : null,
         radius: 18,
-      ).copyWith(color: isMe ? primary.withValues(alpha: 0.08) : null),
+      ),
       child: Row(
         children: [
           SizedBox(
-            width: 34,
-            child: medal != null
-                ? Icon(LucideIcons.trophy, size: 22, color: medal)
-                : Text(
-                    '${entry.rank}',
-                    textAlign: TextAlign.center,
-                    style: pBold14.copyWith(
-                      color: colorScheme.onSurfaceVariant,
-                    ),
-                  ),
+            width: 32,
+            child: Text(
+              '${entry.rank ?? '-'}',
+              textAlign: TextAlign.center,
+              style: pBold14.copyWith(color: isMe ? p.primaryText : p.muted),
+            ),
           ),
           const SizedBox(width: 8),
           _Avatar(entry: entry, size: 40),
@@ -318,16 +270,49 @@ class _EntryTile extends StatelessWidget {
           Expanded(
             child: Text(
               isMe ? '${entry.name} (kamu)' : entry.name,
-              style: pSemiBold14,
+              style: pBold14,
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
             ),
           ),
           const SizedBox(width: 8),
-          Text('${entry.totalXp}', style: pBold14.copyWith(color: primary)),
+          Icon(LucideIcons.zap, size: 14, color: p.amber),
           const SizedBox(width: 3),
-          Icon(LucideIcons.zap, size: 14, color: AppColor.secondaryColor),
+          Text(
+            '${entry.totalXp}',
+            style: pBold14.copyWith(color: p.primaryText),
+          ),
         ],
+      ),
+    );
+  }
+}
+
+/// The caller's own standing, pinned below the list.
+class _MyRank extends StatelessWidget {
+  final ArabicLeaderboardEntry stat;
+  const _MyRank({required this.stat});
+
+  @override
+  Widget build(BuildContext context) {
+    final p = ArabicPalette.of(context);
+    final ranked = stat.rank != null;
+
+    return SafeArea(
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(20, 8, 20, 8),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            _EntryTile(entry: stat, isMe: true),
+            Text(
+              ranked
+                  ? 'Peringkat kamu #${stat.rank}'
+                  : 'Selesaikan pelajaran untuk mendapat XP',
+              style: pSemiBold10.copyWith(color: p.muted),
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -339,17 +324,22 @@ class _Avatar extends StatelessWidget {
   final Color? ring;
   const _Avatar({required this.entry, required this.size, this.ring});
 
+  static const _colors = [
+    Color(0xFF6C8CD5),
+    Color(0xFFD9822B),
+    Color(0xFFB5679A),
+    Color(0xFF5B9E8F),
+    Color(0xFF8B6FC4),
+    Color(0xFFC2694E),
+  ];
+
   @override
   Widget build(BuildContext context) {
-    final colorScheme = context.theme.colorScheme;
     final initial = entry.name.isEmpty ? '?' : entry.name[0].toUpperCase();
     final fallback = Center(
       child: Text(
         initial,
-        style: pBold16.copyWith(
-          color: colorScheme.primary,
-          fontSize: size * 0.4,
-        ),
+        style: pBold16.copyWith(color: Colors.white, fontSize: size * 0.4),
       ),
     );
     final url = entry.profilePicture;
@@ -359,9 +349,14 @@ class _Avatar extends StatelessWidget {
       height: size,
       decoration: BoxDecoration(
         shape: BoxShape.circle,
-        color: colorScheme.primary.withValues(alpha: 0.12),
-        border: ring == null ? null : Border.all(color: ring!, width: 2),
+        color: _colors[entry.userId % _colors.length],
       ),
+      foregroundDecoration: ring == null
+          ? null
+          : BoxDecoration(
+              shape: BoxShape.circle,
+              border: Border.all(color: ring!, width: 3),
+            ),
       clipBehavior: Clip.antiAlias,
       child: url == null || url.isEmpty
           ? fallback

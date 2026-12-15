@@ -29,6 +29,10 @@ class DonationDetailItem {
   String formattedAmount;
   CampaignShort campaign;
   PaymentDetail payment;
+  bool isDaily;
+  int dailyAmount;
+  int dailyDays;
+  List<DailyInfaqRecord> dailyRecords;
 
   DonationDetailItem({
     required this.id,
@@ -46,6 +50,10 @@ class DonationDetailItem {
     required this.formattedAmount,
     required this.campaign,
     required this.payment,
+    this.isDaily = false,
+    this.dailyAmount = 0,
+    this.dailyDays = 0,
+    this.dailyRecords = const [],
   });
 
   factory DonationDetailItem.fromJson(Map<String, dynamic> json) =>
@@ -65,6 +73,26 @@ class DonationDetailItem {
         formattedAmount: json["formatted_amount"],
         campaign: CampaignShort.fromJson(json["campaign"]),
         payment: PaymentDetail.fromJson(json["payment"]),
+        isDaily: json["is_daily"] == true,
+        dailyAmount: json["daily_amount"] ?? 0,
+        dailyDays: json["daily_days"] ?? 0,
+        dailyRecords: [
+          for (final item in json["daily_records"] ?? const [])
+            DailyInfaqRecord.fromJson(item),
+        ],
+      );
+}
+
+class DailyInfaqRecord {
+  DailyInfaqRecord({required this.dayNumber, required this.date});
+
+  final int dayNumber;
+  final DateTime date;
+
+  factory DailyInfaqRecord.fromJson(Map<String, dynamic> json) =>
+      DailyInfaqRecord(
+        dayNumber: json["day_number"],
+        date: DateTime.parse(json["date"]),
       );
 }
 

@@ -43,11 +43,7 @@ void main() {
       GetMaterialApp(
         home: Scaffold(
           body: SingleChildScrollView(
-            child: ArabicQuestionView(
-              controller: c,
-              quiz: quiz,
-              color: Colors.teal,
-            ),
+            child: ArabicQuestionView(controller: c, quiz: quiz),
           ),
         ),
       ),
@@ -131,18 +127,41 @@ void main() {
     expect(c.answers[quiz.id], {'2': '2'});
   });
 
-  testWidgets('ordering lists every item and starts from the shuffled order', (
+  testWidgets('ordering builds the answer in the order the chips are tapped', (
     tester,
   ) async {
     final quiz = byType[ArabicQuizType.ordering]!;
-    c.answers[quiz.id] = quiz.options.map((o) => o.id).toList();
     await show(tester, quiz);
     ignoreFontErrors(tester);
 
-    expect(find.text('Satu'), findsOneWidget);
-    expect(find.text('Dua'), findsOneWidget);
-    expect(find.text('Tiga'), findsOneWidget);
+    Future<void> tapBank(String id) async {
+      await tester.tap(find.byKey(ValueKey('bank-$id')));
+      await tester.pump();
+    }
+
+    await tapBank('y');
+    await tapBank('x');
+    expect(c.answers[quiz.id], ['y', 'x']);
+    expect(c.hasAnswer(quiz), false); // one word still in the bank
+
+    // A used word cannot be added twice.
+    await tapBank('y');
+    expect(c.answers[quiz.id], ['y', 'x']);
+
+    await tapBank('z');
+    expect(c.answers[quiz.id], ['y', 'x', 'z']);
     expect(c.hasAnswer(quiz), true);
+
+    // Tapping a placed word takes it back to the bank.
+    await tester.tap(
+      find.descendant(
+        of: find.byKey(const ValueKey('ordering-answer')),
+        matching: find.text('Dua'),
+      ),
+    );
+    await tester.pump();
+    expect(c.answers[quiz.id], ['x', 'z']);
+    expect(c.hasAnswer(quiz), false);
   });
 
   testWidgets('fill in the blank shows the Arabic sentence and options', (

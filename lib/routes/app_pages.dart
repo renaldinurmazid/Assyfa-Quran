@@ -4,6 +4,7 @@ import 'package:quran_app/screen/arabic-quran/arabic_lesson_screen.dart';
 import 'package:quran_app/screen/arabic-quran/arabic_lesson_detail_screen.dart';
 import 'package:quran_app/screen/arabic-quran/arabic_leaderboard_screen.dart';
 import 'package:quran_app/screen/arabic-quran/arabic_quiz_screen.dart';
+import 'package:quran_app/screen/arabic-quran/arabic_material_screen.dart';
 import 'package:quran_app/bindings/arabic_quran_binding.dart';
 import 'package:quran_app/screen/asmaul-husna/asmaulhusna_screen.dart';
 import 'package:quran_app/screen/event/event_registration_list_controller.dart';
@@ -396,6 +397,12 @@ class AppPages {
     GetPage(
       name: Routes.arabicLessonDetail,
       page: () => const ArabicLessonDetailScreen(),
+      transition: Transition.fadeIn,
+      transitionDuration: const Duration(milliseconds: 500),
+    ),
+    GetPage(
+      name: Routes.arabicMaterial,
+      page: () => const ArabicMaterialScreen(),
       transition: Transition.fadeIn,
       transitionDuration: const Duration(milliseconds: 500),
     ),

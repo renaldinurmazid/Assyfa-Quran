@@ -38,6 +38,22 @@ class CharityPaymentController extends GetxController {
   var selectedPhone = ''.obs;
   var isAnonymous = false.obs;
 
+  /// Infaq 30 hari berturut-turut: nominal berlaku per hari, dibayar di muka.
+  static const int dailyDays = 30;
+  var isDaily = false.obs;
+
+  int get nominalValue => parsePrice(selectedNominal.value);
+
+  int get totalValue => isDaily.value ? nominalValue * dailyDays : nominalValue;
+
+  void toggleDaily(bool value) {
+    if (value && !AuthController.to.isLogin.value) {
+      AppToast.info(message: 'Silakan login untuk infaq $dailyDays hari');
+      return;
+    }
+    isDaily.value = value;
+  }
+
   @override
   void onInit() {
     super.onInit();
@@ -232,12 +248,21 @@ class CharityPaymentController extends GetxController {
       return;
     }
 
+    if (isDaily.value && nominalValue < 1000) {
+      AppToast.warning(message: 'Nominal per hari minimal Rp1.000');
+      return;
+    }
+
     try {
       isLoading.value = true;
       final data = {
         'campaign_id': campaignId,
         'payment_methode_id': selectedPaymentMethod.value!.id,
-        'amount': int.parse(nominalController.text.replaceAll('.', '')),
+        if (isDaily.value) ...{
+          'is_daily': true,
+          'daily_amount': nominalValue,
+        } else
+          'amount': int.parse(nominalController.text.replaceAll('.', '')),
         'guest_name': nameController.text,
         'guest_phone': phoneController.text,
         'referral_code': AuthController.to.referralCode.value,

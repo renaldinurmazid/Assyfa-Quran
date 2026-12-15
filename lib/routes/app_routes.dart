@@ -51,6 +51,7 @@ abstract class Routes {
   static const String arabicLesson = '/arabic_lesson';
   static const String arabicLessonDetail = '/arabic_lesson_detail';
   static const String arabicQuiz = '/arabic_quiz';
+  static const String arabicMaterial = '/arabic_material';
   static const String arabicLeaderboard = '/arabic_leaderboard';
   static const String levelDetail = '/level_detail';
   static const charityCampaignTabs = '/charity_campaign_tabs';
