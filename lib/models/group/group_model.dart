@@ -70,11 +70,7 @@ class CreatedBy {
   String name;
   String? profilePicture;
 
-  CreatedBy({
-    required this.id,
-    required this.name,
-    this.profilePicture,
-  });
+  CreatedBy({required this.id, required this.name, this.profilePicture});
 
   factory CreatedBy.fromJson(Map<String, dynamic> json) => CreatedBy(
     id: json["id"],

@@ -2,14 +2,12 @@ class MemorizeLeaderboard {
   final List<LeaderboardEntry> leaderboard;
   final LeaderboardEntry? myStat;
 
-  MemorizeLeaderboard({
-    required this.leaderboard,
-    this.myStat,
-  });
+  MemorizeLeaderboard({required this.leaderboard, this.myStat});
 
   factory MemorizeLeaderboard.fromJson(Map<String, dynamic> json) {
     return MemorizeLeaderboard(
-      leaderboard: (json['leaderboard'] as List?)
+      leaderboard:
+          (json['leaderboard'] as List?)
               ?.map((e) => LeaderboardEntry.fromJson(e))
               .toList() ??
           [],
@@ -53,7 +51,9 @@ class LeaderboardEntry {
       totalPoints: json['total_points'] ?? 0,
       highestLevelId: json['highest_level_id'],
       rank: json['rank'],
-      user: json['user'] != null ? LeaderboardUser.fromJson(json['user']) : null,
+      user: json['user'] != null
+          ? LeaderboardUser.fromJson(json['user'])
+          : null,
       highestLevel: json['highest_level'] != null
           ? LeaderboardLevel.fromJson(json['highest_level'])
           : null,
@@ -68,11 +68,7 @@ class LeaderboardUser {
   final String name;
   final String? profilePicture;
 
-  LeaderboardUser({
-    required this.id,
-    required this.name,
-    this.profilePicture,
-  });
+  LeaderboardUser({required this.id, required this.name, this.profilePicture});
 
   factory LeaderboardUser.fromJson(Map<String, dynamic> json) {
     return LeaderboardUser(
@@ -87,15 +83,9 @@ class LeaderboardLevel {
   final int id;
   final String title;
 
-  LeaderboardLevel({
-    required this.id,
-    required this.title,
-  });
+  LeaderboardLevel({required this.id, required this.title});
 
   factory LeaderboardLevel.fromJson(Map<String, dynamic> json) {
-    return LeaderboardLevel(
-      id: json['id'] ?? 0,
-      title: json['title'] ?? '',
-    );
+    return LeaderboardLevel(id: json['id'] ?? 0, title: json['title'] ?? '');
   }
 }

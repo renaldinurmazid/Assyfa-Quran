@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:get/get.dart';
 import 'package:quran_app/screen/daily_activity/daily_activity_style.dart';
 import 'package:quran_app/theme/font.dart';
@@ -17,6 +18,7 @@ Future<void> showTextInputDialog({
   String? initialValue,
   TextCapitalization capitalization = TextCapitalization.sentences,
   int maxLength = 100,
+  bool numeric = false,
 }) {
   return Get.dialog(
     _TextInputDialog(
@@ -27,6 +29,7 @@ Future<void> showTextInputDialog({
       initialValue: initialValue,
       capitalization: capitalization,
       maxLength: maxLength,
+      numeric: numeric,
     ),
   );
 }
@@ -39,6 +42,7 @@ class _TextInputDialog extends StatefulWidget {
   final String? initialValue;
   final TextCapitalization capitalization;
   final int maxLength;
+  final bool numeric;
 
   const _TextInputDialog({
     required this.title,
@@ -48,6 +52,7 @@ class _TextInputDialog extends StatefulWidget {
     required this.initialValue,
     required this.capitalization,
     required this.maxLength,
+    required this.numeric,
   });
 
   @override
@@ -98,6 +103,10 @@ class _TextInputDialogState extends State<_TextInputDialog> {
               autofocus: true,
               maxLength: widget.maxLength,
               textCapitalization: widget.capitalization,
+              keyboardType: widget.numeric ? TextInputType.number : null,
+              inputFormatters: widget.numeric
+                  ? [FilteringTextInputFormatter.digitsOnly]
+                  : null,
               textInputAction: TextInputAction.done,
               onSubmitted: (_) => _submit(),
               cursorColor: style.accent,

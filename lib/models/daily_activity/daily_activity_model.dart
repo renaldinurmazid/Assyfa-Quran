@@ -3,12 +3,16 @@ class DailyActivityItem {
   final int id;
   final String title;
   final String? icon;
+
+  /// XP a check is worth. Set by the group owner; 0 for personal items.
+  final int xp;
   bool checked;
 
   DailyActivityItem({
     required this.id,
     required this.title,
     this.icon,
+    this.xp = 0,
     this.checked = false,
   });
 
@@ -17,6 +21,7 @@ class DailyActivityItem {
         id: json['id'] as int,
         title: json['title'] as String? ?? '',
         icon: json['icon'] as String?,
+        xp: (json['xp'] as num?)?.toInt() ?? 0,
         checked: json['checked'] == true,
       );
 }
@@ -49,12 +54,28 @@ class DailyActivityMember {
   final String? profilePicture;
   final int checked;
 
+  /// Ids of the items this member checked on the selected day. Null when the server does not send
+  /// them (older backend), in which case what is still open cannot be known.
+  final Set<int>? checkedIds;
+
+  /// All-time XP earned in this group.
+  final int xp;
+
   const DailyActivityMember({
     required this.userId,
     required this.name,
     this.profilePicture,
     required this.checked,
+    this.checkedIds,
+    this.xp = 0,
   });
+
+  /// The items of [day] this member has not checked yet, or null when unknown.
+  List<DailyActivityItem>? pendingIn(List<DailyActivityItem> day) {
+    final done = checkedIds;
+    if (done == null) return null;
+    return day.where((a) => !done.contains(a.id)).toList();
+  }
 
   factory DailyActivityMember.fromJson(Map<String, dynamic> json) =>
       DailyActivityMember(
@@ -62,6 +83,10 @@ class DailyActivityMember {
         name: json['name'] as String? ?? '-',
         profilePicture: json['profile_picture'] as String?,
         checked: (json['checked'] as num?)?.toInt() ?? 0,
+        checkedIds: (json['checked_ids'] as List?)
+            ?.map((e) => (e as num).toInt())
+            .toSet(),
+        xp: (json['xp'] as num?)?.toInt() ?? 0,
       );
 }
 

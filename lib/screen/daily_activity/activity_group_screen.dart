@@ -133,9 +133,51 @@ class _ActivityGroupView extends StatelessWidget {
                     ),
                   ],
                 ),
+                if (detail.group.isOwner) ...[
+                  const SizedBox(height: 16),
+                  _ReminderCard(
+                    controller: controller,
+                    enabled: detail.group.reminderEnabled,
+                  ),
+                ],
                 const SizedBox(height: 24),
-                Text('Anggota', style: pBold16.copyWith(color: style.text)),
-                const SizedBox(height: 12),
+                Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        'Anggota',
+                        style: pBold16.copyWith(color: style.text),
+                      ),
+                    ),
+                    if (detail.group.isOwner)
+                      Obx(
+                        () => TextButton.icon(
+                          onPressed: controller.isExporting.value
+                              ? null
+                              : () => _exportSheet(controller),
+                          icon: controller.isExporting.value
+                              ? SizedBox(
+                                  width: 14,
+                                  height: 14,
+                                  child: CircularProgressIndicator(
+                                    strokeWidth: 2,
+                                    color: style.accent,
+                                  ),
+                                )
+                              : const Icon(
+                                  LucideIcons.fileSpreadsheet,
+                                  size: 16,
+                                ),
+                          label: const Text('Ekspor Excel'),
+                          style: TextButton.styleFrom(
+                            foregroundColor: style.accent,
+                            textStyle: pSemiBold12,
+                          ),
+                        ),
+                      ),
+                  ],
+                ),
+                const SizedBox(height: 8),
                 Container(
                   padding: const EdgeInsets.symmetric(vertical: 4),
                   decoration: style.box(),
@@ -290,6 +332,61 @@ class _CodeCard extends StatelessWidget {
   }
 }
 
+/// Owner-only switch: remind members who still have unfinished items every evening at 20.45.
+class _ReminderCard extends StatelessWidget {
+  final ActivityGroupController controller;
+  final bool enabled;
+  const _ReminderCard({required this.controller, required this.enabled});
+
+  @override
+  Widget build(BuildContext context) {
+    final style = DaStyle.of(context);
+    return Container(
+      padding: const EdgeInsets.fromLTRB(14, 12, 8, 12),
+      decoration: style.box(),
+      child: Row(
+        children: [
+          Container(
+            width: 44,
+            height: 44,
+            decoration: BoxDecoration(
+              color: style.tint(style.gold),
+              borderRadius: BorderRadius.circular(14),
+            ),
+            child: Icon(LucideIcons.bellRing, size: 20, color: style.gold),
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'Pengingat harian',
+                  style: pSemiBold14.copyWith(color: style.text),
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  'Kirim notifikasi pukul 20.45 ke anggota yang belum menyelesaikan ibadah hari ini.',
+                  style: pRegular12.copyWith(color: style.muted, height: 1.4),
+                ),
+              ],
+            ),
+          ),
+          Obx(
+            () => Switch.adaptive(
+              value: enabled,
+              activeThumbColor: style.accent,
+              onChanged: controller.isSaving.value
+                  ? null
+                  : controller.setReminder,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
 class _MemberTile extends StatelessWidget {
   final ActivityGroupController controller;
   final ActivityGroupMember member;
@@ -317,6 +414,25 @@ class _MemberTile extends StatelessWidget {
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 style: pSemiBold14.copyWith(color: style.text),
+              ),
+            ),
+            Container(
+              margin: const EdgeInsets.only(left: 8),
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+              decoration: BoxDecoration(
+                color: style.tint(style.accent),
+                borderRadius: BorderRadius.circular(20),
+              ),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(LucideIcons.star, size: 12, color: style.gold),
+                  const SizedBox(width: 5),
+                  Text(
+                    '${member.xp} XP',
+                    style: pSemiBold12.copyWith(color: style.text),
+                  ),
+                ],
               ),
             ),
             if (member.isOwner)
@@ -349,6 +465,97 @@ class _MemberTile extends StatelessWidget {
                 color: style.danger,
               ),
           ],
+        ),
+      ),
+    );
+  }
+}
+
+// ─── export ──────────────────────────────────────────────────────────────────
+
+void _exportSheet(ActivityGroupController controller) {
+  Get.bottomSheet(
+    DaSheet(
+      title: 'Ekspor XP ke Excel',
+      subtitle: 'Rekap XP dan centang setiap anggota dalam satu file .xlsx.',
+      children: [
+        _ExportOption(
+          icon: LucideIcons.calendarDays,
+          title: 'Mingguan',
+          subtitle: 'Minggu ini, Senin sampai Minggu.',
+          onTap: () {
+            Get.back();
+            controller.exportXp('weekly');
+          },
+        ),
+        const SizedBox(height: 10),
+        _ExportOption(
+          icon: LucideIcons.calendarRange,
+          title: 'Bulanan',
+          subtitle: 'Bulan ini, tanggal 1 sampai akhir bulan.',
+          onTap: () {
+            Get.back();
+            controller.exportXp('monthly');
+          },
+        ),
+      ],
+    ),
+    isScrollControlled: true,
+  );
+}
+
+class _ExportOption extends StatelessWidget {
+  final IconData icon;
+  final String title;
+  final String subtitle;
+  final VoidCallback onTap;
+  const _ExportOption({
+    required this.icon,
+    required this.title,
+    required this.subtitle,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final style = DaStyle.of(context);
+    return Material(
+      color: style.field,
+      borderRadius: BorderRadius.circular(20),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(20),
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.all(14),
+          child: Row(
+            children: [
+              Container(
+                width: 46,
+                height: 46,
+                decoration: BoxDecoration(
+                  color: style.tint(style.accent),
+                  borderRadius: BorderRadius.circular(15),
+                ),
+                child: Icon(icon, size: 21, color: style.accent),
+              ),
+              const SizedBox(width: 14),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(title, style: pSemiBold14.copyWith(color: style.text)),
+                    const SizedBox(height: 2),
+                    Text(
+                      subtitle,
+                      style: pRegular12.copyWith(color: style.muted),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(width: 8),
+              Icon(LucideIcons.download, size: 18, color: style.muted),
+            ],
+          ),
         ),
       ),
     );

@@ -1,3 +1,6 @@
+import 'dart:convert';
+import 'dart:io';
+
 import 'package:dio/dio.dart' as dio;
 import 'package:flutter/services.dart';
 import 'package:get/get.dart';
@@ -11,6 +14,7 @@ import 'package:share_plus/share_plus.dart';
 class ActivityGroupController extends GetxController {
   final isLoading = true.obs;
   final isSaving = false.obs;
+  final isExporting = false.obs;
   final detail = Rxn<ActivityGroupDetail>();
 
   late final int groupId;
@@ -51,6 +55,98 @@ class ActivityGroupController extends GetxController {
             'Buka Aktivitas Harian → Buat / gabung grup → masukkan kode: ${group.code}',
       ),
     );
+  }
+
+  /// Downloads the Excel report of the members' XP (owner only) and opens the share sheet.
+  /// [period] is `weekly` (Monday to Sunday) or `monthly`, both for the current period.
+  Future<void> exportXp(String period) async {
+    if (isExporting.value) return;
+    isExporting.value = true;
+    try {
+      final response = await Request().dio.get<List<int>>(
+        Url.activityGroupExport(groupId),
+        queryParameters: {'period': period},
+        options: dio.Options(
+          responseType: dio.ResponseType.bytes,
+          receiveTimeout: const Duration(minutes: 2),
+        ),
+      );
+      final bytes = response.data;
+      if (bytes == null || bytes.isEmpty) {
+        AppToast.error(message: 'File ekspor kosong.');
+        return;
+      }
+
+      final disposition = response.headers.value('content-disposition') ?? '';
+      final name =
+          RegExp(r'filename="?([^";]+)"?').firstMatch(disposition)?.group(1) ??
+          'xp-grup-$period.xlsx';
+      // A fresh folder per export, so a repeated name never reuses a stale file.
+      final folder = await Directory.systemTemp.createTemp('xp_export');
+      final file = await File('${folder.path}/$name').writeAsBytes(bytes);
+
+      await SharePlus.instance.share(
+        ShareParams(
+          files: [
+            XFile(
+              file.path,
+              mimeType:
+                  'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+            ),
+          ],
+          subject: name,
+        ),
+      );
+    } catch (e) {
+      _toastError(e, 'Gagal mengekspor data grup.');
+    } finally {
+      isExporting.value = false;
+    }
+  }
+
+  /// Owner only. Flips the switch at once and puts it back if the server refuses.
+  Future<void> setReminder(bool enabled) async {
+    final current = detail.value;
+    if (current == null || isSaving.value) return;
+    final previous = current.group.reminderEnabled;
+    detail.value = ActivityGroupDetail(
+      group: ActivityGroup(
+        id: current.group.id,
+        name: current.group.name,
+        code: current.group.code,
+        memberCount: current.group.memberCount,
+        isOwner: current.group.isOwner,
+        reminderEnabled: enabled,
+      ),
+      members: current.members,
+    );
+    isSaving.value = true;
+    try {
+      await Request().put(
+        Url.activityGroup(groupId),
+        data: {'reminder_enabled': enabled},
+      );
+      AppToast.success(
+        message: enabled
+            ? 'Pengingat harian diaktifkan.'
+            : 'Pengingat harian dimatikan.',
+      );
+    } catch (e) {
+      detail.value = ActivityGroupDetail(
+        group: ActivityGroup(
+          id: current.group.id,
+          name: current.group.name,
+          code: current.group.code,
+          memberCount: current.group.memberCount,
+          isOwner: current.group.isOwner,
+          reminderEnabled: previous,
+        ),
+        members: current.members,
+      );
+      _toastError(e, 'Gagal mengubah pengingat.');
+    } finally {
+      isSaving.value = false;
+    }
   }
 
   Future<bool> rename(String name) async {
@@ -101,7 +197,13 @@ class ActivityGroupController extends GetxController {
   void _toastError(Object e, String fallback) {
     var message = fallback;
     if (e is dio.DioException) {
-      final data = e.response?.data;
+      var data = e.response?.data;
+      if (data is List<int>) {
+        // Export requests read the body as bytes; the error is still JSON.
+        try {
+          data = jsonDecode(utf8.decode(data));
+        } catch (_) {}
+      }
       if (data is Map && data['message'] is String) {
         message = data['message'] as String;
       }

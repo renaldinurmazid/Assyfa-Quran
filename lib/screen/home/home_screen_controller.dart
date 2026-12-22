@@ -19,6 +19,7 @@ import 'package:geolocator/geolocator.dart';
 import 'package:quran_app/models/banner_model.dart';
 import 'package:quran_app/models/prayer_model.dart';
 import 'package:quran_app/models/event_model.dart';
+import 'package:quran_app/models/menu_fallback.dart';
 import 'package:quran_app/models/menu_model.dart';
 
 class HomeScreenController extends GetxController {
@@ -739,38 +740,26 @@ class HomeScreenController extends GetxController {
     }
   }
 
+  static const _menuCacheKey = 'app_menus_cache_v1';
+
+  /// The menus come from the server (so they can change without an app update). What was last
+  /// received is saved, so offline the same menus (and the same Quran editions, whose downloaded
+  /// pages are stored under their slug) are shown instead of a built-in guess.
   Future<void> fetchMenus() async {
     isLoadingMenus.value = true;
+    final fallback = fallbackMenuTree();
+    _applyMenus(fallback);
     try {
-      // Set default fallback values
-      _setFallbackMenus();
+      final cached = await _readMenuCache(fallback);
+      if (cached != null) _applyMenus(cached);
 
       final response = await Request().get(Url.appMenus);
       if (response.statusCode == 200) {
-        final List<dynamic> data = response.data['data'] ?? [];
-        if (data.isNotEmpty) {
-          final parsedMenus = data.map((e) => MenuModel.fromJson(e)).toList();
-          parsedMenus.sort((a, b) => a.priority.compareTo(b.priority));
-
-          mainMenus.assignAll(parsedMenus.where((m) => m.parentId == null));
-
-          final quranMenuId = mainMenus
-              .firstWhereOrNull((m) => m.actionType == 'quran_bottom_sheet')
-              ?.id;
-          if (quranMenuId != null) {
-            quranMenus.assignAll(
-              parsedMenus.where((m) => m.parentId == quranMenuId),
-            );
-          }
-
-          final moreMenuId = mainMenus
-              .firstWhereOrNull((m) => m.actionType == 'more_menu')
-              ?.id;
-          if (moreMenuId != null) {
-            moreMenus.assignAll(
-              parsedMenus.where((m) => m.parentId == moreMenuId),
-            );
-          }
+        final data = response.data['data'];
+        final fresh = MenuTree.fromJson(data, orElse: fallback);
+        if (fresh != null) {
+          _applyMenus(fresh);
+          await _saveMenuCache(data);
         }
       }
     } catch (e) {
@@ -780,196 +769,30 @@ class HomeScreenController extends GetxController {
     }
   }
 
-  void _setFallbackMenus() {
-    mainMenus.assignAll([
-      MenuModel(
-        id: 1,
-        title: 'Al-Quran',
-        image: 'assets/images/png/menu/quran.png',
-        actionType: 'quran_bottom_sheet',
-        priority: 1,
-        parentId: null,
-      ),
-      MenuModel(
-        id: 2,
-        title: 'Infaq',
-        image: 'assets/images/png/menu/infaq.png',
-        route: '/charity',
-        priority: 2,
-        parentId: null,
-      ),
-      MenuModel(
-        id: 3,
-        title: 'Dzikir',
-        image: 'assets/images/png/menu/dzikir.png',
-        route: '/dzikir',
-        priority: 3,
-        parentId: null,
-      ),
-      MenuModel(
-        id: 4,
-        title: 'Asmaul-Husna',
-        image: 'assets/images/png/menu/asmaul-husna.png',
-        route: '/asmaul-husna',
-        priority: 4,
-        parentId: null,
-      ),
-      MenuModel(
-        id: 5,
-        title: 'Quran Mp3',
-        image: 'assets/images/png/menu/quran-mp3.png',
-        route: '/quran-mp3',
-        priority: 5,
-        parentId: null,
-      ),
-      MenuModel(
-        id: 6,
-        title: 'Masjid Terdekat',
-        image: 'assets/images/png/menu/masjid-terdekat.png',
-        route: '/find-mosque',
-        priority: 6,
-        parentId: null,
-      ),
-      MenuModel(
-        id: 7,
-        title: 'Haji & Umroh',
-        image: 'assets/images/png/menu/kabah.png',
-        route: '/haji-and-umrah',
-        priority: 7,
-        parentId: null,
-      ),
-      MenuModel(
-        id: 8,
-        title: 'Menu',
-        image: 'assets/images/png/menu/menu.png',
-        actionType: 'more_menu',
-        priority: 8,
-        parentId: null,
-      ),
-    ]);
+  void _applyMenus(MenuTree tree) {
+    mainMenus.assignAll(tree.main);
+    quranMenus.assignAll(tree.quran);
+    moreMenus.assignAll(tree.more);
+  }
 
-    quranMenus.assignAll([
-      MenuModel(
-        id: 9,
-        title: 'Per Ayat',
-        asset: 'assets/images/svg/q-yellow.svg',
-        isPages: false,
-        slug: 'per-ayat',
-        route: '/quran-list',
-        priority: 1,
-        parentId: 1,
-      ),
-      MenuModel(
-        id: 10,
-        title: 'Indonesia',
-        asset: 'assets/images/svg/q-red.svg',
-        isPages: true,
-        slug: 'id',
-        route: '/quran-page',
-        priority: 2,
-        parentId: 1,
-      ),
-      MenuModel(
-        id: 11,
-        title: 'Tajwid Indo',
-        asset: 'assets/images/svg/q-blue.svg',
-        isPages: true,
-        slug: 'id-tajwid',
-        route: '/quran-page',
-        priority: 3,
-        parentId: 1,
-      ),
-      MenuModel(
-        id: 12,
-        title: 'Per-Kata',
-        asset: 'assets/images/svg/q-green.svg',
-        isPages: true,
-        slug: 'kata-tajwid',
-        route: '/quran-page',
-        priority: 4,
-        parentId: 1,
-      ),
-      MenuModel(
-        id: 13,
-        title: 'Latin',
-        asset: 'assets/images/svg/q-blue.svg',
-        isPages: true,
-        slug: 'latin-tajwid',
-        route: '/quran-page',
-        priority: 5,
-        parentId: 1,
-      ),
-      MenuModel(
-        id: 14,
-        title: 'Madinah',
-        asset: 'assets/images/svg/q-red.svg',
-        isPages: true,
-        slug: 'md',
-        route: '/quran-page',
-        priority: 6,
-        parentId: 1,
-      ),
-      MenuModel(
-        id: 15,
-        title: 'Tajwid Md',
-        asset: 'assets/images/svg/q-yellow.svg',
-        isPages: true,
-        slug: 'md-tajwid',
-        route: '/quran-page',
-        priority: 7,
-        parentId: 1,
-      ),
-    ]);
+  Future<MenuTree?> _readMenuCache(MenuTree fallback) async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final raw = prefs.getString(_menuCacheKey);
+      if (raw == null) return null;
+      return MenuTree.fromJson(json.decode(raw), orElse: fallback);
+    } catch (e) {
+      debugPrint("Error reading menu cache: $e");
+      return null;
+    }
+  }
 
-    moreMenus.assignAll([
-      MenuModel(
-        id: 16,
-        title: 'Group Ngaji',
-        image: 'assets/images/png/menu/grup-ngaji.png',
-        route: '/group-ngaji',
-        priority: 1,
-        parentId: 8,
-      ),
-      MenuModel(
-        id: 17,
-        title: 'Leaderboard',
-        image: 'assets/images/png/menu/leaderboard.png',
-        route: '/leaderboard',
-        priority: 2,
-        parentId: 8,
-      ),
-      MenuModel(
-        id: 18,
-        title: 'Penyebar Al-Quran',
-        image: 'assets/images/png/menu/penyebar-quran.png',
-        route: '/app-share-leaderboard',
-        priority: 3,
-        parentId: 8,
-      ),
-      MenuModel(
-        id: 19,
-        title: 'Kalkulator Zakat',
-        image: 'assets/images/png/menu/kalkulator-zakat.png',
-        route: '/calculator-zakat',
-        priority: 4,
-        parentId: 8,
-      ),
-      MenuModel(
-        id: 20,
-        title: 'Infaq Masjid',
-        image: 'assets/images/png/menu/infaq-masjid.png',
-        route: '/mosque-charity',
-        priority: 5,
-        parentId: 8,
-      ),
-      MenuModel(
-        id: 21,
-        title: 'Arah Qiblat',
-        image: 'assets/images/png/menu/arah-kiblat.png',
-        route: '/find-qiblat',
-        priority: 6,
-        parentId: 8,
-      ),
-    ]);
+  Future<void> _saveMenuCache(dynamic data) async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setString(_menuCacheKey, json.encode(data));
+    } catch (e) {
+      debugPrint("Error saving menu cache: $e");
+    }
   }
 }

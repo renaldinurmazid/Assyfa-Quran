@@ -18,6 +18,8 @@ class Url {
   static const String activityGroups = '/api/activity-groups';
   static const String activityGroupJoin = '/api/activity-groups/join';
   static String activityGroup(int id) => '/api/activity-groups/$id';
+  static String activityGroupExport(int id) =>
+      '/api/activity-groups/$id/export';
   static String activityGroupLeave(int id) => '/api/activity-groups/$id/leave';
   static String activityGroupMember(int id, int userId) =>
       '/api/activity-groups/$id/members/$userId';

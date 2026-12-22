@@ -125,12 +125,12 @@ class MosquePayment {
     instructions: json["instructions"] is String
         ? json["instructions"]
         : (json["instructions"] != null
-            ? jsonEncode(json["instructions"])
-            : '[]'),
+              ? jsonEncode(json["instructions"])
+              : '[]'),
     status: json["status"]?.toString() ?? '',
     expiredAt: json["expired_at"] != null
         ? (DateTime.tryParse(json["expired_at"].toString()) ??
-            DateTime.now().add(const Duration(days: 1)))
+              DateTime.now().add(const Duration(days: 1)))
         : DateTime.now().add(const Duration(days: 1)),
     updatedAt: json["updated_at"] != null
         ? (DateTime.tryParse(json["updated_at"].toString()) ?? DateTime.now())

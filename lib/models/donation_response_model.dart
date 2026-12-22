@@ -118,7 +118,9 @@ class Payment {
     qrCodeUrl: json["qr_url"] ?? json["qr_code_url"],
     instructions: json["instructions"] is String
         ? json["instructions"]
-        : (json["instructions"] != null ? jsonEncode(json["instructions"]) : '[]'),
+        : (json["instructions"] != null
+              ? jsonEncode(json["instructions"])
+              : '[]'),
     status: json["status"],
     expiredAt: DateTime.parse(json["expired_at"]),
     updatedAt: DateTime.parse(json["updated_at"]),

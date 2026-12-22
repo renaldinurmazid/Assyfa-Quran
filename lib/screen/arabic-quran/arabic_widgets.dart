@@ -10,13 +10,17 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:quran_app/theme/app_color.dart';
 import 'package:quran_app/theme/font.dart';
 
+/// Arabic text of the Arabic course. The "Traditional Arabic" family must be declared under `fonts:`
+/// in pubspec.yaml (its .ttf files are not in the repo); without it Flutter uses the system font.
+const arabicFontFamily = 'Traditional Arabic';
+
 TextStyle arabicTextStyle({
   double size = 28,
   Color? color,
   FontWeight weight = FontWeight.w600,
 }) {
   return TextStyle(
-    fontFamily: 'LPMQ',
+    fontFamily: arabicFontFamily,
     fontSize: size,
     fontWeight: weight,
     height: 1.9,

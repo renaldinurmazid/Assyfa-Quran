@@ -330,7 +330,13 @@ class _Body extends StatelessWidget {
                         children: [
                           for (final (i, m) in day.members.indexed) ...[
                             if (i > 0) Divider(height: 1, color: style.line),
-                            _MemberRow(member: m, total: day.totalCount),
+                            _MemberRow(
+                              key: ValueKey(m.userId),
+                              member: m,
+                              activities: day.activities,
+                              total: day.totalCount,
+                              dateLabel: dateLabel,
+                            ),
                           ],
                         ],
                       ),
@@ -757,15 +763,39 @@ class _ActivityTile extends StatelessWidget {
                         ),
                         const SizedBox(width: 14),
                         Expanded(
-                          child: Text(
-                            item.title,
-                            style: pSemiBold14.copyWith(
-                              color: checked ? style.muted : style.text,
-                              decoration: checked
-                                  ? TextDecoration.lineThrough
-                                  : null,
-                              decorationColor: style.muted,
-                            ),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                item.title,
+                                style: pSemiBold14.copyWith(
+                                  color: checked ? style.muted : style.text,
+                                  decoration: checked
+                                      ? TextDecoration.lineThrough
+                                      : null,
+                                  decorationColor: style.muted,
+                                ),
+                              ),
+                              if (day.groupId != null) ...[
+                                const SizedBox(height: 3),
+                                Row(
+                                  children: [
+                                    Icon(
+                                      LucideIcons.star,
+                                      size: 12,
+                                      color: style.gold,
+                                    ),
+                                    const SizedBox(width: 4),
+                                    Text(
+                                      '+${item.xp} XP',
+                                      style: pSemiBold12.copyWith(
+                                        color: style.muted,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ],
+                            ],
                           ),
                         ),
                         const SizedBox(width: 10),
@@ -790,10 +820,13 @@ class _ActivityTile extends StatelessWidget {
                 ),
                 onSelected: (v) {
                   if (v == 'edit') _showRenameDialog(controller, item);
+                  if (v == 'xp') _showXpDialog(controller, item);
                   if (v == 'delete') _showDeleteDialog(controller, item);
                 },
                 itemBuilder: (_) => [
                   daMenuItem('edit', LucideIcons.pencil, 'Ubah nama'),
+                  if (day.groupId != null)
+                    daMenuItem('xp', LucideIcons.star, 'Atur XP'),
                   daMenuItem(
                     'delete',
                     LucideIcons.trash2,
@@ -838,65 +871,201 @@ class _CheckCircle extends StatelessWidget {
   }
 }
 
-class _MemberRow extends StatelessWidget {
+/// One member's progress. Tap to open what they have not done yet on the selected day.
+class _MemberRow extends StatefulWidget {
   final DailyActivityMember member;
+  final List<DailyActivityItem> activities;
   final int total;
-  const _MemberRow({required this.member, required this.total});
+  final String dateLabel;
+  const _MemberRow({
+    super.key,
+    required this.member,
+    required this.activities,
+    required this.total,
+    required this.dateLabel,
+  });
+
+  @override
+  State<_MemberRow> createState() => _MemberRowState();
+}
+
+class _MemberRowState extends State<_MemberRow> {
+  bool _open = false;
 
   @override
   Widget build(BuildContext context) {
     final style = DaStyle.of(context);
+    final member = widget.member;
+    final total = widget.total;
     final value = total == 0 ? 0.0 : (member.checked / total).clamp(0.0, 1.0);
     final complete = total > 0 && member.checked >= total;
+    final pending = member.pendingIn(widget.activities);
+    final expandable = pending != null && total > 0;
 
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 12),
-      child: Row(
-        children: [
-          DaAvatar(name: member.name, picture: member.profilePicture),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  children: [
-                    Expanded(
-                      child: Text(
-                        member.name,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: pSemiBold12.copyWith(color: style.text),
-                      ),
+    return Column(
+      children: [
+        InkWell(
+          borderRadius: BorderRadius.circular(12),
+          onTap: expandable ? () => setState(() => _open = !_open) : null,
+          child: Semantics(
+            button: expandable,
+            expanded: expandable ? _open : null,
+            label: '${member.name}, ${member.checked} dari $total selesai',
+            child: Padding(
+              padding: const EdgeInsets.symmetric(vertical: 12),
+              child: Row(
+                children: [
+                  DaAvatar(name: member.name, picture: member.profilePicture),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Row(
+                          children: [
+                            Expanded(
+                              child: Text(
+                                member.name,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: pSemiBold12.copyWith(color: style.text),
+                              ),
+                            ),
+                            const SizedBox(width: 8),
+                            if (complete) ...[
+                              Icon(
+                                LucideIcons.trophy,
+                                size: 13,
+                                color: style.gold,
+                              ),
+                              const SizedBox(width: 4),
+                            ],
+                            Text(
+                              '${member.checked}/$total',
+                              style: pBold12.copyWith(
+                                color: complete ? style.accent : style.muted,
+                              ),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 2),
+                        Row(
+                          children: [
+                            Icon(LucideIcons.star, size: 11, color: style.gold),
+                            const SizedBox(width: 4),
+                            Text(
+                              '${member.xp} XP',
+                              style: pRegular12.copyWith(color: style.muted),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 6),
+                        ClipRRect(
+                          borderRadius: BorderRadius.circular(6),
+                          child: LinearProgressIndicator(
+                            value: value,
+                            minHeight: 6,
+                            color: style.accent,
+                            backgroundColor: style.line,
+                          ),
+                        ),
+                      ],
                     ),
+                  ),
+                  if (expandable) ...[
                     const SizedBox(width: 8),
-                    if (complete) ...[
-                      Icon(LucideIcons.trophy, size: 13, color: style.gold),
-                      const SizedBox(width: 4),
-                    ],
-                    Text(
-                      '${member.checked}/$total',
-                      style: pBold12.copyWith(
-                        color: complete ? style.accent : style.muted,
+                    AnimatedRotation(
+                      turns: _open ? 0.5 : 0,
+                      duration: const Duration(milliseconds: 200),
+                      child: Icon(
+                        LucideIcons.chevronDown,
+                        size: 18,
+                        color: style.muted,
                       ),
                     ),
                   ],
-                ),
-                const SizedBox(height: 8),
-                ClipRRect(
-                  borderRadius: BorderRadius.circular(6),
-                  child: LinearProgressIndicator(
-                    value: value,
-                    minHeight: 6,
-                    color: style.accent,
-                    backgroundColor: style.line,
+                ],
+              ),
+            ),
+          ),
+        ),
+        AnimatedSize(
+          duration: const Duration(milliseconds: 200),
+          curve: Curves.easeOut,
+          alignment: Alignment.topCenter,
+          child: _open && pending != null
+              ? _PendingList(pending: pending, dateLabel: widget.dateLabel)
+              : const SizedBox(width: double.infinity),
+        ),
+      ],
+    );
+  }
+}
+
+class _PendingList extends StatelessWidget {
+  final List<DailyActivityItem> pending;
+  final String dateLabel;
+  const _PendingList({required this.pending, required this.dateLabel});
+
+  @override
+  Widget build(BuildContext context) {
+    final style = DaStyle.of(context);
+    return Container(
+      width: double.infinity,
+      margin: const EdgeInsets.only(bottom: 12),
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: style.field,
+        borderRadius: BorderRadius.circular(14),
+      ),
+      child: pending.isEmpty
+          ? Row(
+              children: [
+                Icon(LucideIcons.circleCheck, size: 16, color: style.accent),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    'Semua ibadah $dateLabel sudah dilaksanakan.',
+                    style: pSemiBold12.copyWith(color: style.accent),
                   ),
                 ),
               ],
+            )
+          : Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'Belum dilaksanakan $dateLabel (${pending.length})',
+                  style: pBold12.copyWith(color: style.text),
+                ),
+                const SizedBox(height: 8),
+                for (final item in pending)
+                  Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 4),
+                    child: Row(
+                      children: [
+                        Icon(
+                          daVisual(item.icon).icon,
+                          size: 15,
+                          color: daVisual(item.icon).color,
+                        ),
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: Text(
+                            item.title,
+                            style: pRegular12.copyWith(color: style.text),
+                          ),
+                        ),
+                        if (item.xp > 0)
+                          Text(
+                            '+${item.xp} XP',
+                            style: pRegular12.copyWith(color: style.muted),
+                          ),
+                      ],
+                    ),
+                  ),
+              ],
             ),
-          ),
-        ],
-      ),
     );
   }
 }
@@ -1051,17 +1220,25 @@ class _AddSheet extends StatefulWidget {
 
 class _AddSheetState extends State<_AddSheet> {
   final _text = TextEditingController();
+  final _xp = TextEditingController(text: '$_defaultXp');
+
+  static const _defaultXp = 10;
+  static const _maxXp = 1000;
 
   @override
   void dispose() {
     _text.dispose();
+    _xp.dispose();
     super.dispose();
   }
+
+  /// XP for the next activity; only sent for group lists.
+  int get _xpValue => (int.tryParse(_xp.text) ?? _defaultXp).clamp(0, _maxXp);
 
   Future<void> _addCustom() async {
     final title = _text.text.trim();
     if (title.isEmpty || widget.controller.isSaving.value) return;
-    if (await widget.controller.addActivity(title)) _text.clear();
+    if (await widget.controller.addActivity(title, xp: _xpValue)) _text.clear();
   }
 
   @override
@@ -1072,6 +1249,39 @@ class _AddSheetState extends State<_AddSheet> {
       title: 'Tambah Aktivitas',
       subtitle: 'Pilih saran di bawah atau tulis sendiri.',
       children: [
+        if (c.groupId.value != null) ...[
+          Row(
+            children: [
+              Icon(LucideIcons.star, size: 16, color: style.gold),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  'XP per aktivitas',
+                  style: pBold14.copyWith(color: style.text),
+                ),
+              ),
+              SizedBox(
+                width: 96,
+                child: TextField(
+                  controller: _xp,
+                  maxLength: 4,
+                  keyboardType: TextInputType.number,
+                  inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+                  textAlign: TextAlign.center,
+                  cursorColor: style.accent,
+                  style: pSemiBold14.copyWith(color: style.text),
+                  decoration: style.input('10').copyWith(counterText: ''),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 4),
+          Text(
+            'Setiap anggota mendapat XP ini saat mencentang aktivitas.',
+            style: pRegular12.copyWith(color: style.muted),
+          ),
+          const SizedBox(height: 16),
+        ],
         Obx(() {
           final saving = c.isSaving.value;
           final existing = (c.day.value?.activities ?? [])
@@ -1088,7 +1298,7 @@ class _AddSheetState extends State<_AddSheet> {
                   added: existing.contains(p.title.toLowerCase()),
                   onTap: saving
                       ? null
-                      : () => c.addActivity(p.title, icon: p.key),
+                      : () => c.addActivity(p.title, icon: p.key, xp: _xpValue),
                 ),
             ],
           );
@@ -1200,6 +1410,21 @@ void _showRenameDialog(
     confirmLabel: 'Simpan',
     initialValue: item.title,
     onSubmit: (title) => controller.renameActivity(item, title),
+  );
+}
+
+void _showXpDialog(DailyActivityController controller, DailyActivityItem item) {
+  showTextInputDialog(
+    title: 'Atur XP "${item.title}"',
+    confirmLabel: 'Simpan',
+    initialValue: '${item.xp}',
+    hint: 'XP per centang, 0–1000',
+    numeric: true,
+    maxLength: 4,
+    onSubmit: (value) => controller.setActivityXp(
+      item,
+      (int.tryParse(value) ?? 0).clamp(0, 1000),
+    ),
   );
 }
 

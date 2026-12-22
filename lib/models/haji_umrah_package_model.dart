@@ -66,12 +66,18 @@ class HajiUmrahPackageModel {
 
   factory HajiUmrahPackageModel.fromJson(Map<String, dynamic> json) {
     final umrahDetailRaw = json['umrah_detail'];
-    final umrahDetailObj = umrahDetailRaw is Map<String, dynamic> ? umrahDetailRaw : null;
-    
+    final umrahDetailObj = umrahDetailRaw is Map<String, dynamic>
+        ? umrahDetailRaw
+        : null;
+
     // Clean up city prefixes like KABUPATEN or KOTA for cleaner display
-    String? cleanDepartureCity = json['departure_city']?.toString() ?? umrahDetailObj?['departure_city']?.toString();
+    String? cleanDepartureCity =
+        json['departure_city']?.toString() ??
+        umrahDetailObj?['departure_city']?.toString();
     if (cleanDepartureCity != null) {
-      cleanDepartureCity = cleanDepartureCity.replaceAll('KABUPATEN ', '').replaceAll('KOTA ', '');
+      cleanDepartureCity = cleanDepartureCity
+          .replaceAll('KABUPATEN ', '')
+          .replaceAll('KOTA ', '');
     }
 
     return HajiUmrahPackageModel(
@@ -84,19 +90,29 @@ class HajiUmrahPackageModel {
       price: json['price']?.toString(),
       departureCityId: json['departure_city_id']?.toString(),
       departureCity: cleanDepartureCity,
-      departureDate: json['departure_date'] != null ? DateTime.tryParse(json['departure_date'].toString()) : null,
-      returnDate: json['return_date'] != null ? DateTime.tryParse(json['return_date'].toString()) : null,
+      departureDate: json['departure_date'] != null
+          ? DateTime.tryParse(json['departure_date'].toString())
+          : null,
+      returnDate: json['return_date'] != null
+          ? DateTime.tryParse(json['return_date'].toString())
+          : null,
       durationDays: json['duration_days'] as int?,
       flightDetail: json['flight_detail'] as String?,
       quota: json['quota'] as int?,
       quotaLeft: json['quota_left'] as int?,
       status: json['status'] as String?,
-      createdAt: json['created_at'] != null ? DateTime.tryParse(json['created_at'].toString()) : null,
-      updatedAt: json['updated_at'] != null ? DateTime.tryParse(json['updated_at'].toString()) : null,
+      createdAt: json['created_at'] != null
+          ? DateTime.tryParse(json['created_at'].toString())
+          : null,
+      updatedAt: json['updated_at'] != null
+          ? DateTime.tryParse(json['updated_at'].toString())
+          : null,
       priceFormatted: json['price_formatted'] as String?,
       targetAmount: json['target_amount']?.toString(),
       targetAmountFormatted: json['target_amount_formatted'] as String?,
-      umrahDetail: umrahDetailObj != null ? UmrahDetail.fromJson(umrahDetailObj) : null,
+      umrahDetail: umrahDetailObj != null
+          ? UmrahDetail.fromJson(umrahDetailObj)
+          : null,
     );
   }
 
@@ -150,8 +166,12 @@ class UmrahDetail {
   factory UmrahDetail.fromJson(Map<String, dynamic> json) {
     return UmrahDetail(
       departureCity: json['departure_city'] as String?,
-      departureDate: json['departure_date'] != null ? DateTime.tryParse(json['departure_date'].toString()) : null,
-      returnDate: json['return_date'] != null ? DateTime.tryParse(json['return_date'].toString()) : null,
+      departureDate: json['departure_date'] != null
+          ? DateTime.tryParse(json['departure_date'].toString())
+          : null,
+      returnDate: json['return_date'] != null
+          ? DateTime.tryParse(json['return_date'].toString())
+          : null,
       durationDays: json['duration_days'] as int?,
       flightDetail: json['flight_detail'] as String?,
       departureDateFormatted: json['departure_date_formatted'] as String?,

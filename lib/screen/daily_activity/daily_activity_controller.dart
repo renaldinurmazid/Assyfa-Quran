@@ -30,16 +30,41 @@ class DailyActivityController extends GetxController {
   String get today => _dateFormat.format(DateTime.now());
   bool get isToday => selectedDate.value == today;
 
+  /// The group to open first, from the route arguments (`{'group_id': 5}`, as a number or a string
+  /// like the query parameters of a notification link). Null opens the personal list.
+  static int? initialGroupId(Object? arguments) {
+    if (arguments is! Map) return null;
+    final id = int.tryParse('${arguments['group_id'] ?? ''}');
+    return id != null && id > 0 ? id : null;
+  }
+
   @override
   void onInit() {
     super.onInit();
-    if (AuthController.to.isLogin.value) {
+    if (!AuthController.to.isLogin.value) {
+      isLoading.value = false;
+      return;
+    }
+    loadPresets();
+    final initial = initialGroupId(Get.arguments);
+    if (initial == null) {
       loadGroups();
-      loadPresets();
       load();
     } else {
-      isLoading.value = false;
+      _openInitialGroup(initial);
     }
+  }
+
+  /// Opens a group asked for by a link or notification. Falls back to the personal list when the
+  /// user is no longer in it (left, removed or deleted).
+  Future<void> _openInitialGroup(int id) async {
+    final loaded = await loadGroups();
+    if (loaded && myGroups.any((g) => g.id == id)) {
+      groupId.value = id;
+    } else if (loaded) {
+      AppToast.error(message: 'Grup tidak ditemukan atau Anda sudah keluar.');
+    }
+    await load();
   }
 
   Future<void> load({bool silent = false}) async {
@@ -67,7 +92,8 @@ class DailyActivityController extends GetxController {
     }
   }
 
-  Future<void> loadGroups() async {
+  /// Returns false when the list could not be loaded.
+  Future<bool> loadGroups() async {
     try {
       final response = await Request().get(Url.activityGroups);
       myGroups.assignAll(
@@ -75,8 +101,10 @@ class DailyActivityController extends GetxController {
           (g) => ActivityGroup.fromJson(g as Map<String, dynamic>),
         ),
       );
+      return true;
     } catch (e) {
       debugPrint('daily activity groups: $e');
+      return false;
     }
   }
 
@@ -199,7 +227,7 @@ class DailyActivityController extends GetxController {
     );
   }
 
-  Future<bool> addActivity(String title, {String? icon}) async {
+  Future<bool> addActivity(String title, {String? icon, int? xp}) async {
     isSaving.value = true;
     try {
       await Request().post(
@@ -208,6 +236,7 @@ class DailyActivityController extends GetxController {
           'title': title.trim(),
           'icon': icon ?? 'custom',
           if (groupId.value != null) 'group_id': groupId.value,
+          if (groupId.value != null && xp != null) 'xp': xp,
         },
       );
       await load(silent: true);
@@ -231,6 +260,24 @@ class DailyActivityController extends GetxController {
       return true;
     } catch (e) {
       _toastError(e, 'Gagal mengubah aktivitas.');
+      return false;
+    } finally {
+      isSaving.value = false;
+    }
+  }
+
+  /// Group owner only. Applies to checks made from now on; XP already earned is kept.
+  Future<bool> setActivityXp(DailyActivityItem item, int xp) async {
+    isSaving.value = true;
+    try {
+      await Request().put(
+        Url.dailyActivity(item.id),
+        data: {'title': item.title, 'icon': item.icon, 'xp': xp},
+      );
+      await load(silent: true);
+      return true;
+    } catch (e) {
+      _toastError(e, 'Gagal mengubah XP.');
       return false;
     } finally {
       isSaving.value = false;

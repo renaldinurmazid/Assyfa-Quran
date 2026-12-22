@@ -3,11 +3,7 @@ class ReciterModel {
   final String name;
   final String code;
 
-  ReciterModel({
-    required this.id,
-    required this.name,
-    required this.code,
-  });
+  ReciterModel({required this.id, required this.name, required this.code});
 
   factory ReciterModel.fromJson(Map<String, dynamic> json) {
     return ReciterModel(

@@ -121,8 +121,8 @@ class MemorizationQuestion {
       questionText: json['question_text'],
       options: json['options'] != null
           ? (json['options'] as List)
-              .map((e) => MemorizationOption.fromJson(e))
-              .toList()
+                .map((e) => MemorizationOption.fromJson(e))
+                .toList()
           : [],
       word: json['word'] != null
           ? MemorizationWord.fromJson(json['word'])
@@ -171,16 +171,17 @@ class MemorizationLevelDetail {
       points: json['points'] ?? 0,
       category: json['category'] ?? '',
       occurrences: json['occurrences'] ?? 0,
-      understandingPercentage: (json['understanding_percentage'] ?? '0').toString(),
+      understandingPercentage: (json['understanding_percentage'] ?? '0')
+          .toString(),
       words: json['words'] != null
           ? (json['words'] as List)
-              .map((e) => MemorizationWord.fromJson(e))
-              .toList()
+                .map((e) => MemorizationWord.fromJson(e))
+                .toList()
           : [],
       questions: json['questions'] != null
           ? (json['questions'] as List)
-              .map((e) => MemorizationQuestion.fromJson(e))
-              .toList()
+                .map((e) => MemorizationQuestion.fromJson(e))
+                .toList()
           : [],
     );
   }

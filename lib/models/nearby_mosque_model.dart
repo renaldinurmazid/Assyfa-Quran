@@ -32,11 +32,11 @@ class NearbyMosqueResponse {
       );
 
   Map<String, dynamic> toJson() => {
-        "status": status,
-        "message": message,
-        "source": source,
-        "data": List<dynamic>.from(data.map((x) => x.toJson())),
-      };
+    "status": status,
+    "message": message,
+    "source": source,
+    "data": List<dynamic>.from(data.map((x) => x.toJson())),
+  };
 }
 
 class NearbyMosque {
@@ -67,30 +67,30 @@ class NearbyMosque {
   });
 
   factory NearbyMosque.fromJson(Map<String, dynamic> json) => NearbyMosque(
-        id: json["id"] ?? 0,
-        placeId: json["place_id"] ?? "",
-        name: json["name"] ?? "",
-        address: json["address"] ?? "",
-        latitude: (json["latitude"] as num?)?.toDouble() ?? 0.0,
-        longitude: (json["longitude"] as num?)?.toDouble() ?? 0.0,
-        rating: (json["rating"] as num?)?.toDouble(),
-        userRatingsTotal: json["user_ratings_total"] as int?,
-        createdAt: json["created_at"] ?? "",
-        updatedAt: json["updated_at"] ?? "",
-        distance: (json["distance"] as num?)?.toDouble() ?? 0.0,
-      );
+    id: json["id"] ?? 0,
+    placeId: json["place_id"] ?? "",
+    name: json["name"] ?? "",
+    address: json["address"] ?? "",
+    latitude: (json["latitude"] as num?)?.toDouble() ?? 0.0,
+    longitude: (json["longitude"] as num?)?.toDouble() ?? 0.0,
+    rating: (json["rating"] as num?)?.toDouble(),
+    userRatingsTotal: json["user_ratings_total"] as int?,
+    createdAt: json["created_at"] ?? "",
+    updatedAt: json["updated_at"] ?? "",
+    distance: (json["distance"] as num?)?.toDouble() ?? 0.0,
+  );
 
   Map<String, dynamic> toJson() => {
-        "id": id,
-        "place_id": placeId,
-        "name": name,
-        "address": address,
-        "latitude": latitude,
-        "longitude": longitude,
-        "rating": rating,
-        "user_ratings_total": userRatingsTotal,
-        "created_at": createdAt,
-        "updated_at": updatedAt,
-        "distance": distance,
-      };
+    "id": id,
+    "place_id": placeId,
+    "name": name,
+    "address": address,
+    "latitude": latitude,
+    "longitude": longitude,
+    "rating": rating,
+    "user_ratings_total": userRatingsTotal,
+    "created_at": createdAt,
+    "updated_at": updatedAt,
+    "distance": distance,
+  };
 }

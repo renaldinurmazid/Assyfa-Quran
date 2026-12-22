@@ -16,7 +16,9 @@ class ReferredUserModel {
       id: json['id'] != null ? int.tryParse(json['id'].toString()) ?? 0 : 0,
       name: json['name'] ?? 'Unknown User',
       profilePicture: json['profile_picture'],
-      createdAt: json['created_at'] != null ? DateTime.parse(json['created_at']).toLocal() : null,
+      createdAt: json['created_at'] != null
+          ? DateTime.parse(json['created_at']).toLocal()
+          : null,
     );
   }
 }

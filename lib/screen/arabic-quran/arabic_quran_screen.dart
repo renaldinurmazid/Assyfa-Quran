@@ -12,13 +12,16 @@ import 'package:quran_app/theme/font.dart';
 class ArabicQuranScreen extends StatelessWidget {
   const ArabicQuranScreen({super.key});
 
-  /// The level Nuna stands next to: the first one that is open and unfinished.
+  /// The level Nuna stands next to: the first one that is open, has lessons and is unfinished.
   static ArabicLevel? _currentLevel(List<ArabicPhase> phases) {
     for (final phase in phases) {
       for (final theme in phase.themes) {
         if (theme.isLocked) continue;
         for (final level in theme.levels) {
-          if (!level.isLocked && !level.isCompleted) return level;
+          // A level without lessons is open but has nothing to continue with.
+          if (!level.isLocked && !level.isCompleted && level.totalLessons > 0) {
+            return level;
+          }
         }
       }
     }
